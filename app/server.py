@@ -4839,6 +4839,15 @@ _V1_MODELS_CACHE = {"at": 0.0, "ids": []}
 V1KEY_PATH = Path(__file__).parent / "v1key.enc"
 _V1KEYS = {"keys": []}
 _V1KEYS_TOUCH = {"at": 0.0}
+# Usage counters (2026-12-09): req_used / tok_used / used_day /
+# last_used change on every /v1 call. Keeping them inside the
+# mirrored v1key.enc made its bytes change about once a minute, and
+# the friend sync turned each change into a repo commit (~185 noise
+# commits a day). Counters now persist to a local-only v1usage.json
+# beside the store (never mirrored), and the encrypted store is
+# rewritten only when the structural key list actually changes.
+_V1_USAGE_FIELDS = ("req_used", "tok_used", "used_day", "last_used")
+_V1KEYS_SAVED = {"structural": None}
 # Audit run-8: the store had NO lock at all — a /v1 request's
 # last_used touch-save could land after an admin's delete and write
 # the pre-delete list back, resurrecting a revoked bearer key (the
@@ -4848,16 +4857,62 @@ _V1KEYS_TOUCH = {"at": 0.0}
 _V1KEYS_LOCK = threading.RLock()
 
 
+def _v1_structural():
+    """The key list as persisted in the mirrored store: everything
+    except the usage counters, plus its canonical JSON for change
+    detection."""
+    structural = [{k: v for k, v in e.items()
+                   if k not in _V1_USAGE_FIELDS}
+                  for e in _V1KEYS["keys"]]
+    return structural, json.dumps({"keys": structural}, sort_keys=True)
+
+
 def _save_v1keys():
     if not RESTORE_KEY:
         return False
     with _V1KEYS_LOCK:
         try:
-            encrypt_keys({"keys": _V1KEYS["keys"]}, RESTORE_KEY, V1KEY_PATH)
-            os.chmod(V1KEY_PATH, 0o600)
-            return True
+            structural, blob = _v1_structural()
+            if blob != _V1KEYS_SAVED["structural"]:
+                encrypt_keys({"keys": structural}, RESTORE_KEY, V1KEY_PATH)
+                os.chmod(V1KEY_PATH, 0o600)
+                _V1KEYS_SAVED["structural"] = blob
         except Exception:
             return False
+        # Counters are soft state: a failed usage write must not roll
+        # back a structural change that already persisted.
+        try:
+            usage = {e["id"]: {f: e.get(f) for f in _V1_USAGE_FIELDS}
+                     for e in _V1KEYS["keys"] if e.get("id")}
+            usage_path = V1KEY_PATH.with_name("v1usage.json")
+            usage_path.write_text(json.dumps(usage))
+            os.chmod(usage_path, 0o600)
+        except Exception:
+            pass
+        return True
+
+
+def _v1_merge_usage():
+    """Restore usage counters from the local-only usage file after
+    the mirrored store loads. Entries the file does not know keep
+    whatever the store carried (pre-2026-12-09 stores embedded the
+    counters; they migrate out on the next structural save)."""
+    try:
+        usage = json.loads(
+            V1KEY_PATH.with_name("v1usage.json").read_text())
+    except Exception:
+        return
+    if not isinstance(usage, dict):
+        return
+    for e in _V1KEYS["keys"]:
+        u = usage.get(e.get("id"))
+        if isinstance(u, dict):
+            for f in _V1_USAGE_FIELDS:
+                # A null in the usage file means "no data" (the entry
+                # had no counters when it was written); never let it
+                # overwrite or block the backfill defaults.
+                if u.get(f) is not None:
+                    e[f] = u[f]
 
 
 def _load_v1key():
@@ -4894,6 +4949,7 @@ def _load_v1key_locked(d):
     if isinstance(d, dict) and isinstance(d.get("keys"), list):
         _V1KEYS["keys"] = [k for k in d["keys"]
                            if isinstance(k, dict) and k.get("key")]
+        _v1_merge_usage()
         if any(_v1_backfill(k) for k in _V1KEYS["keys"]):
             _save_v1keys()
     elif isinstance(d, dict) and d.get("key"):
@@ -4909,6 +4965,9 @@ def _load_v1key_locked(d):
                             "last_used": None, "disabled": False}]
         _v1_backfill(_V1KEYS["keys"][0])
         _save_v1keys()
+    # The store on disk already matches this structural form; seed
+    # the change detector so usage-only saves never rewrite it.
+    _V1KEYS_SAVED["structural"] = _v1_structural()[1]
 
 
 def _create_v1key(name, owner="admin", req_limit=0, tok_limit=0):
@@ -8167,6 +8226,9 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if V1KEY_PATH.exists():
                         V1KEY_PATH.unlink()
+                    _v1usage = V1KEY_PATH.with_name("v1usage.json")
+                    if _v1usage.exists():
+                        _v1usage.unlink()
                 except Exception:
                     pass
                 with _V1KEYS_LOCK:
@@ -12443,6 +12505,9 @@ class Handler(BaseHTTPRequestHandler):
                         try:
                             if V1KEY_PATH.exists():
                                 V1KEY_PATH.unlink()
+                            _v1usage = V1KEY_PATH.with_name("v1usage.json")
+                            if _v1usage.exists():
+                                _v1usage.unlink()
                         except Exception:
                             pass
                         with _V1KEYS_LOCK:
@@ -12878,6 +12943,9 @@ class Handler(BaseHTTPRequestHandler):
                 try:
                     if V1KEY_PATH.exists():
                         V1KEY_PATH.unlink()
+                    _v1usage = V1KEY_PATH.with_name("v1usage.json")
+                    if _v1usage.exists():
+                        _v1usage.unlink()
                 except Exception:
                     pass
                 with _V1KEYS_LOCK:
