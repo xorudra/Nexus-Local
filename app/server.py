@@ -2195,21 +2195,15 @@ SESSION_EXPIRY = int(os.environ.get("NEXUS_SESSION_EXPIRY", "1800"))
 _PROVIDER_CAPS = {
     "aihorde": ["image"],
     "pollinations": ["chat", "image"],
-    "relay_pollinations": ["chat", "image"],
     "google": ["chat", "image"],
-    "relay_gemini": ["chat", "image"],
     "huggingface": ["chat", "image", "video"],
     "groq": ["chat", "voice"],
-    "relay_groq": ["chat", "voice"],
     "cloudflare": ["chat", "image", "voice"],
     "openrouter": ["chat", "image"],
-    "relay_openrouter": ["chat", "image"],
 }
 
 
 def _provider_caps(name):
-    if name.startswith("custom_"):
-        return ["chat"]
     return _PROVIDER_CAPS.get(name, ["chat"])
 
 
@@ -2514,7 +2508,7 @@ def _master_proof(pw):
     budget is exhausted (callers already answer both the same way).
     Every console/inline site that used to decrypt directly goes
     through here. The only other keys.enc proofs are /api/login (its
-    own per-IP attempt ledger) and the custom-provider save, which
+    own per-IP attempt ledger) and the multi-key save, which
     runs only after this proof passes in the same request."""
     if not pw or _pw_throttled("master", ""):
         return None
@@ -2528,6 +2522,10 @@ def _master_proof(pw):
     # own correct proofs (and the console's negative probes that a
     # success follows) must not starve each other.
     _PW_FAILS.pop(("master", ""), None)
+    # Multi-key migration rides every proof: any caller that saves
+    # the dict back persists the new shape (relay keys preserved as
+    # extra keys of the same AI).
+    _migrate_multi_keys(keys)
     return keys
 
 
@@ -3105,7 +3103,7 @@ def _intg_test_ai(prov, key):
                                                   (j.get("result") or {}).get("status") == "active"):
             return True, "Token verified active", "Cloudflare verified the token"
         return False, "", f"Cloudflare said ({st}): {_intg_err_text(j)}"
-    base = RELAY_UPSTREAMS.get(prov)
+    base = PROVIDER_UPSTREAMS.get(prov)
     if not base:
         return False, "", "no live check available for this provider"
     st, j = _intg_http(base.rstrip("/") + "/models", "GET",
@@ -4472,12 +4470,6 @@ PROVIDER_NAMES = [
     "pollinations",
     # siliconflow REMOVED 2026-10-05 per Rudra: one-time $1 credit exhausted, never resets, 402 on all models
     "zhipu",
-    # Relay providers (Rudra's other-Gmail keys, served via integrated relay on 127.0.0.1:8099)
-    "relay_openrouter",
-    "relay_gemini",
-    "relay_groq",
-    "relay_nvidia",
-    "relay_pollinations",
 ]
 # Load quotas.json at startup (script-relative so it works from any cwd).
 # A corrupt quotas file must never stop the server from booting — the
@@ -4491,28 +4483,18 @@ except Exception:
 
 
 # ---------------------------------------------------------------------------
-# Integrated relay for the 5 outside providers.
-# Serves relay_openrouter, relay_gemini, relay_groq, relay_nvidia,
-# relay_pollinations (keyless) on 127.0.0.1:8099 in a daemon thread.
-# Also serves individual provider keys (groq, openrouter, etc.) through
-# the same relay - user provides their own keys via setup.
-# Keys come from Handler.keys (decrypted in-memory, never on disk).
+# Direct provider upstreams (multi-key system, owner order 2026-12-12:
+# Relay + FreeLLMAPI removed; each AI holds multiple keys instead).
+# Keys live in the encrypted vault dict: keys["_multi"][provider] is a
+# list of {"key": str, "enabled": bool}; keys[provider] is kept synced
+# to the first enabled key so every existing reader (models, quotas,
+# connections) keeps working unchanged. Chat rotates through enabled
+# keys on failure. Key status is runtime-only (real attempt outcomes).
 # ---------------------------------------------------------------------------
-RELAY_PORT = int(os.environ.get("NEXUS_RELAY_PORT", "8099"))
-# Random per-process token: only the main server may call the relay.
-# Prevents any other local process from using the decrypted keys via the relay.
-RELAY_TOKEN = secrets.token_hex(32)
-RELAY_UPSTREAMS = {
-    "relay_openrouter": "https://openrouter.ai/api/v1",
-    "relay_gemini": "https://generativelanguage.googleapis.com/v1beta/openai",
-    "relay_groq": "https://api.groq.com/openai/v1",
-    "relay_nvidia": "https://integrate.api.nvidia.com/v1",
-    "relay_pollinations": "https://text.pollinations.ai/openai",
-    # Individual providers via relay (user's own keys)
+PROVIDER_UPSTREAMS = {
     "groq": "https://api.groq.com/openai/v1",
     "openai": "https://api.openai.com/v1",
     "openrouter": "https://openrouter.ai/api/v1",
-    "siliconflow": "https://api.siliconflow.com/v1",
     "nvidia": "https://integrate.api.nvidia.com/v1",
     "mistral": "https://api.mistral.ai/v1",
     "zhipu": "https://open.bigmodel.cn/api/paas/v4",
@@ -4525,8 +4507,265 @@ RELAY_UPSTREAMS = {
     "aihorde": "https://stablehorde.net/api/v2",
     "pollinations": "https://text.pollinations.ai/openai",
 }
-# relay_pollinations needs no key
-RELAY_KEYLESS = {"relay_pollinations", "aihorde", "pollinations", "kilo", "ovh"}
+KEYLESS_PROVIDERS = {"aihorde", "pollinations", "kilo", "ovh"}
+# Legacy relay slots migrate into the same AI as an extra key.
+_LEGACY_RELAY_MAP = {
+    "relay_openrouter": "openrouter",
+    "relay_gemini": "google",
+    "relay_groq": "groq",
+    "relay_nvidia": "nvidia",
+    "relay_pollinations": "pollinations",
+}
+_KEY_STATUS = {}  # (provider, key) -> "working"|"rate limited"|"failed"
+_KEY_STATUS_LOCK = threading.Lock()
+
+# Toggle state (owner order 2026-12-12): flipping a key on/off must
+# NOT need the master password, but keys.enc can only be re-encrypted
+# with it. So enabled flags persist in a local-only state file beside
+# keys.enc (same precedent as v1usage.json: never mirrored, mode 600,
+# atomic write). Only DISABLED keys are stored, keyed by an
+# HMAC-SHA256 of the key value (keyed with NEXUS_RESTORE_KEY when set,
+# else plain SHA-256 of a high-entropy API key) — never the raw key,
+# nothing reversible. An estate rebuild from the GitHub mirror resets
+# toggles to enabled; the keys themselves stay mirrored in keys.enc.
+KEYTOGGLES_PATH = Path(__file__).parent / "keytoggles.json"
+_KEYTOGGLES_LOCK = threading.Lock()
+
+
+def _key_toggle_hash(prov, key):
+    msg = f"nexus-keytoggle\x00{prov}\x00{key}".encode()
+    if RESTORE_KEY:
+        import hmac as _hm
+        return _hm.new(RESTORE_KEY.encode(), msg, hashlib.sha256).hexdigest()
+    return hashlib.sha256(msg).hexdigest()
+
+
+def _load_key_toggles():
+    """{provider: {hash: False}} or None when no state file yet."""
+    try:
+        data = json.loads(KEYTOGGLES_PATH.read_text())
+    except FileNotFoundError:
+        return None
+    except Exception:
+        return {}
+    if not isinstance(data, dict):
+        return {}
+    return {str(k): v for k, v in data.items() if isinstance(v, dict)}
+
+
+def _write_key_toggles(state):
+    tmp = KEYTOGGLES_PATH.with_name(KEYTOGGLES_PATH.name + ".tmp")
+    tmp.write_text(json.dumps(state, sort_keys=True))
+    os.chmod(tmp, 0o600)
+    os.replace(tmp, KEYTOGGLES_PATH)
+    os.chmod(KEYTOGGLES_PATH, 0o600)
+
+
+def _persist_key_toggles(keys, prov):
+    """Merge one provider's current enabled flags into the state file.
+    Raises on write failure (toggle must not silently revert)."""
+    with _KEYTOGGLES_LOCK:
+        state = _load_key_toggles() or {}
+        disabled = {}
+        for e in _multi_entries(keys, prov):
+            if not e.get("enabled", True):
+                disabled[_key_toggle_hash(prov, str(e["key"]))] = False
+        if disabled:
+            state[prov] = disabled
+        else:
+            state.pop(prov, None)
+        _write_key_toggles(state)
+
+
+def _apply_key_toggles(keys):
+    """Make in-memory enabled flags match the persisted toggle state.
+    First run (no state file): seed it from vault-stored flags so a
+    key disabled under the old master-password toggle stays disabled.
+    After that the state file is authoritative. Returns True if any
+    in-memory flag changed."""
+    if not isinstance(keys, dict):
+        return False
+    state = _load_key_toggles()
+    changed = False
+    if state is None:
+        try:
+            seed = {}
+            for prov in PROVIDER_NAMES:
+                disabled = {_key_toggle_hash(prov, str(e["key"])): False
+                            for e in _multi_entries(keys, prov)
+                            if not e.get("enabled", True)}
+                if disabled:
+                    seed[prov] = disabled
+            with _KEYTOGGLES_LOCK:
+                if _load_key_toggles() is None:
+                    _write_key_toggles(seed)
+        except Exception:
+            pass  # vault flags still honoured in memory this run
+        return False
+    for prov in PROVIDER_NAMES:
+        disabled = state.get(prov) or {}
+        entries = _multi_entries(keys, prov)
+        for e in entries:
+            want = _key_toggle_hash(prov, str(e["key"])) not in disabled
+            if bool(e.get("enabled", True)) != want:
+                e["enabled"] = want
+                changed = True
+        if entries:
+            _sync_primary_key(keys, prov)
+    return changed
+
+
+def _multi_entries(keys, prov):
+    """Stored key entries for a provider (list of dicts, may be [])."""
+    if not isinstance(keys, dict):
+        return []
+    multi = keys.get("_multi")
+    if not isinstance(multi, dict):
+        return []
+    lst = multi.get(prov)
+    if not isinstance(lst, list):
+        return []
+    return [e for e in lst if isinstance(e, dict) and str(e.get("key") or "").strip()]
+
+
+def _enabled_keys(keys, prov):
+    return [str(e["key"]) for e in _multi_entries(keys, prov)
+            if e.get("enabled", True)]
+
+
+def _sync_primary_key(keys, prov):
+    """keys[prov] = first enabled key (compat for existing readers)."""
+    enabled = _enabled_keys(keys, prov)
+    if enabled:
+        keys[prov] = enabled[0]
+    elif _multi_entries(keys, prov):
+        keys.pop(prov, None)
+
+
+def _migrate_multi_keys(keys):
+    """In-place migration of a decrypted vault dict to multi-key shape.
+
+    Direct key -> Key 1, legacy relay key -> Key 2 (deduped). Legacy
+    relay/freellmapi/custom system slots are removed AFTER their key
+    value is preserved above (freellmapi unified key and custom_*
+    entries have no same-AI home: they are preserved untouched under
+    their original names so nothing is silently destroyed — they are
+    simply no longer routed). Idempotent. Returns True if changed.
+    """
+    if not isinstance(keys, dict):
+        return False
+    changed = False
+    multi = keys.get("_multi")
+    if not isinstance(multi, dict):
+        multi = {}
+        keys["_multi"] = multi
+        changed = True
+    for prov in PROVIDER_NAMES:
+        if prov in ("codex", "claude_oauth", "gemini_cli"):
+            continue  # OAuth lanes: no API keys
+        entries = _multi_entries(keys, prov)
+        seen = [str(e["key"]) for e in entries]
+        candidates = []
+        direct = keys.get(prov)
+        if isinstance(direct, str) and direct.strip():
+            candidates.append(direct.strip())
+        for legacy, target in _LEGACY_RELAY_MAP.items():
+            if target == prov:
+                v = keys.get(legacy)
+                if isinstance(v, str) and v.strip():
+                    candidates.append(v.strip())
+        for cand in candidates:
+            if cand not in seen:
+                entries.append({"key": cand, "enabled": True})
+                seen.append(cand)
+                changed = True
+        if entries:
+            if multi.get(prov) != entries:
+                multi[prov] = entries
+                changed = True
+            before = keys.get(prov)
+            _sync_primary_key(keys, prov)
+            if keys.get(prov) != before:
+                changed = True
+    for legacy in _LEGACY_RELAY_MAP:
+        if legacy in keys:
+            keys.pop(legacy, None)
+            changed = True
+    if _apply_key_toggles(keys):
+        changed = True
+    return changed
+
+
+def _note_key_result(prov, key, ok, code=0):
+    if not key:
+        return
+    status = "working" if ok else ("rate limited" if code == 429 else "failed")
+    with _KEY_STATUS_LOCK:
+        _KEY_STATUS[(prov, key)] = status
+
+
+def _key_status(prov, key):
+    with _KEY_STATUS_LOCK:
+        return _KEY_STATUS.get((prov, key), "working")
+
+
+def _masked_multi(keys, prov):
+    out = []
+    for i, e in enumerate(_multi_entries(keys, prov)):
+        k = str(e["key"])
+        out.append({"label": f"Key {i + 1}", "masked": "***" + k[-4:],
+                    "status": _key_status(prov, k),
+                    "enabled": bool(e.get("enabled", True))})
+    return out
+
+
+def _upstream_call(prov, path, payload=None, key="", timeout=60):
+    """One direct provider call (OpenAI-shaped path like /models or
+    /chat/completions). Returns parsed JSON; raises HTTPError/URLError
+    like the old relay did, so callers keep their error handling."""
+    base = PROVIDER_UPSTREAMS[prov]
+    rest = path
+    cf_models = False
+    cf_token = ""
+    if prov == "aihorde" and rest == "/models":
+        rest = "/status/models"
+    upstream = base + rest
+    if prov == "cloudflare":
+        raw = key or (Handler.keys or {}).get("cloudflare") or ""
+        acct, _, cf_token = raw.partition(":")
+        if rest == "/models":
+            upstream = (f"https://api.cloudflare.com/client/v4/accounts/"
+                        f"{acct}/ai/models/search?per_page=100")
+            cf_models = True
+        else:
+            upstream = (f"https://api.cloudflare.com/client/v4/accounts/"
+                        f"{acct}/ai/v1" + rest)
+    data = json.dumps(payload).encode() if payload is not None else None
+    req = Request(upstream, data=data,
+                  method="POST" if payload is not None else "GET")
+    req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                   "AppleWebKit/537.36 (KHTML, like Gecko) "
+                   "Chrome/126.0 Safari/537.36")
+    if payload is not None:
+        req.add_header("Content-Type", "application/json")
+    if prov == "cloudflare":
+        if cf_token:
+            req.add_header("Authorization", f"Bearer {cf_token}")
+    elif prov not in KEYLESS_PROVIDERS:
+        if not key:
+            raise ValueError(f"no key configured for {prov}")
+        req.add_header("Authorization", f"Bearer {key}")
+    if prov == "openrouter":
+        req.add_header("X-Title", "NexusLocal")
+    with _open_cred(req, timeout) as resp:
+        raw = _read_capped(resp)
+    parsed = json.loads(raw) if raw.strip() else {}
+    if cf_models and isinstance(parsed, dict):
+        result = parsed.get("result", [])
+        parsed = {"data": [{"id": m.get("name", "")} for m in result
+                            if isinstance(m, dict) and m.get("name")]}
+    return parsed
+
 
 # ---------------------------------------------------------------------------
 # Shared memory (owner order 2026-10-11): ONE conversation memory inside
@@ -4777,38 +5016,29 @@ def _oauth_public_base(headers):
 # Disabled until a service key exists: one the admin generates on the API
 # Access page (v1key.enc, restore-key encrypted — the admin can view it
 # there; it never appears in the repo, logs or chat) or the
-# NEXUS_V1_API_KEY env var as fallback. Requests ride the integrated
-# relay lanes with failover; when the shared vault is locked, keyed lanes
+# NEXUS_V1_API_KEY env var as fallback. Requests ride the provider
+# lanes with failover and multi-key rotation; when the shared vault is locked, keyed lanes
 # cannot run yet — exactly like the dashboard's own pre-unlock behaviour
 # — while keyless lanes keep working.
 # ---------------------------------------------------------------------------
 _V1_LANES = [
     # Best-first order (owner order 2026-11-09): nexus-auto tries the
     # strongest free model first, then falls back down the list.
-    ("relay_openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-    ("relay_nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
-    ("relay_gemini", "gemini-3.5-flash-lite"),
-    ("relay_groq", "openai/gpt-oss-20b"),
-    # FreeLLMAPI provider key set (owner order 2026-10-09: "in supply lane
-    # also add FreeLLMAPI providers") — same relay, the vault's plain slots.
-    ("google", "gemini-3.5-flash-lite"),
+    # Multi-key rotation happens inside each lane.
     ("openrouter", "nvidia/nemotron-3-ultra-550b-a55b:free"),
-    ("groq", "openai/gpt-oss-20b"),
     ("nvidia", "nvidia/nemotron-3-ultra-550b-a55b"),
-    ("relay_pollinations", "openai"),
+    ("google", "gemini-3.5-flash-lite"),
+    ("groq", "openai/gpt-oss-20b"),
+    ("pollinations", "openai"),
 ]
 # Best (default) model per provider — the strongest free model on each
 # lane. Single source of truth: the chat auto-select and /api/models both
 # read it (owner order 2026-11-09: best models as defaults).
 _DEFAULT_MODELS = {
     "groq": "openai/gpt-oss-20b",
-    "relay_groq": "openai/gpt-oss-20b",
     "google": "gemini-3.5-flash-lite",
-    "relay_gemini": "gemini-3.5-flash-lite",
     "openrouter": "nvidia/nemotron-3-ultra-550b-a55b:free",
-    "relay_openrouter": "nvidia/nemotron-3-ultra-550b-a55b:free",
     "nvidia": "nvidia/nemotron-3-ultra-550b-a55b",
-    "relay_nvidia": "nvidia/nemotron-3-ultra-550b-a55b",
     "mistral": "mistral-small-latest",
     "cohere": "command-a-03-2025",
     "openai": "gpt-5-mini",
@@ -4821,7 +5051,6 @@ _DEFAULT_MODELS = {
     "cloudflare": "@cf/qwen/qwen3.8-27b",
     "kilo": "kilo-auto/free",
     "pollinations": "openai",
-    "relay_pollinations": "openai",
 }
 
 _V1_MODELS_CACHE = {"at": 0.0, "ids": []}
@@ -5161,28 +5390,37 @@ def _v1_match(bearer):
     return None
 
 
-def _v1_lane_key(lane):
+def _v1_lane_keys(lane):
+    """Enabled shared keys for a lane, in rotation order."""
     keys = getattr(Handler, "keys", None)
-    if isinstance(keys, dict):
-        return keys.get(lane) or ""
-    return ""
+    if not isinstance(keys, dict):
+        return []
+    enabled = _enabled_keys(keys, lane)
+    if enabled:
+        return enabled
+    single = keys.get(lane)
+    return [single] if isinstance(single, str) and single else []
 
 
-def _v1_relay_call(lane, path, payload=None, timeout=90):
-    """One integrated-relay call; returns parsed JSON, raises on failure.
-    The relay itself reads the shared keys from Handler.keys in-process;
-    X-Vault-Key is passed when a per-lane key is present, mirroring
-    /api/chat's own relay dispatch."""
-    headers = {"Content-Type": "application/json", "X-Relay-Token": RELAY_TOKEN}
-    vault_key = _v1_lane_key(lane)
-    if vault_key:
-        headers["X-Vault-Key"] = vault_key
-    data = json.dumps(payload).encode() if payload is not None else None
-    req = Request(f"http://127.0.0.1:{RELAY_PORT}/{lane}/v1{path}",
-                  data=data, headers=headers,
-                  method="POST" if payload is not None else "GET")
-    with _open_loopback(req, timeout) as resp:
-        return json.loads(_read_capped(resp))
+def _v1_upstream_call(lane, path, payload=None, timeout=90):
+    """One direct lane call with multi-key rotation: a failed key
+    (rate limit, rejected, unreachable) tries the next enabled key of
+    the same provider before giving up. Raises the last failure."""
+    candidates = _v1_lane_keys(lane) or [""]
+    last_exc = None
+    for key in candidates:
+        try:
+            data = _upstream_call(lane, path, payload, key=key,
+                                  timeout=timeout)
+            _note_key_result(lane, key, True)
+            return data
+        except HTTPError as e:
+            _note_key_result(lane, key, False, e.code)
+            last_exc = e
+        except Exception as e:
+            _note_key_result(lane, key, False, 502)
+            last_exc = e
+    raise last_exc
 
 
 def _v1_route(model):
@@ -5191,7 +5429,7 @@ def _v1_route(model):
     if model and model != "nexus-auto":
         if "/" in model:
             lane, rest = model.split("/", 1)
-            if lane in RELAY_UPSTREAMS and rest:
+            if lane in PROVIDER_UPSTREAMS and rest:
                 return [(lane, rest)]
         for lane, default in _V1_LANES:
             if model == default:
@@ -5201,8 +5439,8 @@ def _v1_route(model):
 
 
 def _v1_refresh_models_cache():
-    """Refresh the shared /v1/models cache (300s TTL): ask each lane's
-    relay for its live model list. Same fetch GET /v1/models already
+    """Refresh the shared /v1/models cache (300s TTL): ask each lane
+    for its live model list. Same fetch GET /v1/models already
     did; the admin page reuses it so the Supply lanes table shows
     every model, not just each lane's default."""
     now = time.time()
@@ -5211,7 +5449,7 @@ def _v1_refresh_models_cache():
     live = []
     for lane, _d in _V1_LANES:
         try:
-            data = _v1_relay_call(lane, "/models", timeout=5)
+            data = _v1_upstream_call(lane, "/models", timeout=5)
             for m in data.get("data", []):
                 if isinstance(m, dict) and m.get("id"):
                     live.append(f"{lane}/{m['id']}")
@@ -5222,7 +5460,7 @@ def _v1_refresh_models_cache():
 
 def _v1_models_by_lane():
     """Live model roster grouped by lane: each lane's default model
-    first, then the relay's live list for that lane (deduped). Same
+    first, then the live list for that lane (deduped). Same
     source as GET /v1/models."""
     _v1_refresh_models_cache()
     by_lane = {}
@@ -5238,7 +5476,7 @@ def _v1_models_by_lane():
 
 
 def _v1_chat(messages, model, temperature=None):
-    """Run a chat completion across the relay lanes until one answers.
+    """Run a chat completion across the provider lanes until one answers.
     Returns (status_code, openai_shaped_dict, lane_used). The caller's
     messages ARE the shared memory: they are budget-trimmed once and the
     same list rides every lane, so a lane that takes over mid-request
@@ -5281,7 +5519,7 @@ def _v1_chat(messages, model, temperature=None):
                 continue
         else:
             _vres = _inflight_add("v1", lane, attempt=True)
-        if lane not in RELAY_KEYLESS and getattr(Handler, "keys", None) is None:
+        if lane not in KEYLESS_PROVIDERS and getattr(Handler, "keys", None) is None:
             _inflight_drop(_vres)
             last_error = "vault locked"
             continue
@@ -5300,7 +5538,7 @@ def _v1_chat(messages, model, temperature=None):
         # lane attempt and dropped in the finally below.
         try:
             try:
-                data = _v1_relay_call(lane, "/chat/completions", payload)
+                data = _v1_upstream_call(lane, "/chat/completions", payload)
                 reply = data["choices"][0]["message"]["content"]
                 if not isinstance(reply, str):
                     raise ValueError("unexpected upstream shape")
@@ -5324,41 +5562,6 @@ def _v1_chat(messages, model, temperature=None):
             _inflight_drop(_vres)
     return 502, {"error": {"message": f"all Nexus lanes failed ({last_error})",
                            "type": "upstream_error"}}, ""
-
-
-_CUSTOM_RELAY_NAMES = set()
-
-
-def register_custom_providers(keys):
-    """Register custom relay providers from keys dict into RELAY_UPSTREAMS.
-
-    The registry mirrors the keys dict exactly (audit run-5): a
-    changed URL REPLACES the old upstream (an add-only registry sent
-    rotated keys to the previous host for the process lifetime), and
-    a removed provider is unregistered."""
-    if not keys:
-        return
-    present = {}
-    for k, v in keys.items():
-        if k.startswith("custom_relay_") and not k.endswith("_url"):
-            name = k[len("custom_relay_"):]
-            url = keys.get(k + "_url", "").strip()
-            if url:
-                present[name] = url
-    for name in list(_CUSTOM_RELAY_NAMES):
-        if name not in present:
-            RELAY_UPSTREAMS.pop(name, None)
-            _CUSTOM_RELAY_NAMES.discard(name)
-    for name, url in present.items():
-        if name in RELAY_UPSTREAMS and name not in _CUSTOM_RELAY_NAMES:
-            continue  # built-in upstream names are not overridable
-        # Registration-time SSRF guard (A5): a stored URL that
-        # resolves to a non-public address is never registered,
-        # even if it predates the save-time validation.
-        if not _public_base_url_ok(url):
-            continue
-        RELAY_UPSTREAMS[name] = url.rstrip("/")
-        _CUSTOM_RELAY_NAMES.add(name)
 
 
 class _DeadlineReader:
@@ -5398,187 +5601,20 @@ class _DeadlineReader:
         return getattr(self._raw, name)
 
 
-class RelayHandler(BaseHTTPRequestHandler):
-    timeout = 10  # per-read socket deadline: stalled connections close
-
-    def setup(self):
-        super().setup()
-        self.rfile = _DeadlineReader(self.rfile, self.connection, 120)
-
-    def log_message(self, *args):
-        return
-
-    def do_GET(self):
-        self._proxy_safe()
-
-
-    def do_POST(self):
-        self._proxy_safe()
-
-    def _proxy_safe(self):
-        # An unexpected relay error must answer JSON 500, never drop the
-        # connection, and must be logged (redacted) server-side.
-        self._resp_started = False
-        try:
-            self._proxy()
-        except (BrokenPipeError, ConnectionResetError):
-            pass
-        except Exception as exc:
-            _log_event("error", "relay_unhandled_exception",
-                       path=self.path, error=f"{type(exc).__name__}: {exc}")
-            if not self._resp_started:
-                try:
-                    self._send_json(500, {"error": "relay error"})
-                except Exception:
-                    pass
-
-    def send_response(self, code, message=None):
-        self._resp_started = True
-        return super().send_response(code, message)
-
-    def _send_json(self, obj, code=200):
-        data = json.dumps(obj).encode()
-        self.send_response(code)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(data)))
-        self.end_headers()
-        self.wfile.write(data)
-
-    def _proxy(self):
-        path = self.path
-        if path == "/health":
-            self._send_json({"ok": True, "providers": list(RELAY_UPSTREAMS.keys())})
-            return
-        # Only the main server (holding RELAY_TOKEN) may use the relay.
-        if not _hmac.compare_digest(self.headers.get("X-Relay-Token", ""), RELAY_TOKEN):
-            self._send_json({"error": "forbidden"}, 403)
-            return
-        # Expect /<name>/v1/...
-        parts = path.lstrip("/").split("/", 1)
-        if len(parts) < 2 or parts[0] not in RELAY_UPSTREAMS:
-            self._send_json({"error": "unknown relay provider"}, 404)
-            return
-        name, rest = parts[0], "/" + parts[1]
-        _cf_models = False
-        _cf_token = ""
-        # Provider-specific path quirks for model listing
-        if name == "aihorde" and rest == "/v1/models":
-            rest = "/status/models"
-        # RELAY_UPSTREAMS bases already include the API version prefix
-        # (e.g. /v1, /api/v1, /v1beta/openai), so strip a leading /v1 from
-        # the relay path to avoid doubling it (/v1/v1/models -> /v1/models).
-        elif rest.startswith("/v1/"):
-            rest = rest[3:]
-        elif rest == "/v1":
-            rest = ""
-        upstream = RELAY_UPSTREAMS[name] + rest
-        if "?" in path:
-            upstream += "?" + path.split("?", 1)[1]
-        if name == "cloudflare":
-            # Stored key format is "account_id:api_token". Chat goes to the
-            # account-scoped OpenAI-compat base; the model list lives on the
-            # catalog search endpoint with a different response shape.
-            _raw = self.headers.get("X-Vault-Key") or (Handler.keys or {}).get("cloudflare") or ""
-            _acct, _, _tok = _raw.partition(":")
-            _cf_token = _tok or _raw
-            if rest == "/models":
-                upstream = f"https://api.cloudflare.com/client/v4/accounts/{_acct}/ai/models/search?per_page=100"
-                _cf_models = True
-            else:
-                upstream = f"https://api.cloudflare.com/client/v4/accounts/{_acct}/ai/v1" + rest
-
-        length = int(self.headers.get("Content-Length", 0))
-        if length > 12 * 1024 * 1024:
-            self._send_json({"error": "body too large"}, 413)
-            return
-        body = self.rfile.read(length) if length else None
-
-        req = Request(upstream, data=body, method=self.command)
-        # Use a browser-like User-Agent; some upstreams (Groq via Cloudflare)
-        # block Python-urllib's default signature with 403 error 1010.
-        req.add_header("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0 Safari/537.36")
-        for k, v in self.headers.items():
-            if k.lower() not in ("host", "content-length", "authorization", "user-agent", "x-vault-key", "x-relay-token"):
-                req.add_header(k, v)
-        if name == "cloudflare":
-            # Only the token part goes upstream (account id is in the URL).
-            if _cf_token:
-                req.add_header("Authorization", f"Bearer {_cf_token}")
-        elif name not in RELAY_KEYLESS:
-            # Prefer a per-request vault key (friend's own key) over shared keys.
-            # X-Vault-Key is only accepted on localhost and never forwarded upstream.
-            key = self.headers.get("X-Vault-Key")
-            if not key:
-                # Check for custom relay key first, then standard key
-                key = (Handler.keys or {}).get(f"custom_relay_{name}")
-            if not key:
-                key = (Handler.keys or {}).get(name)
-            if not key:
-                self._send_json({"error": f"no key configured for {name}"}, 502)
-                return
-            # Google's OpenAI-compatible endpoint (/v1beta/openai) requires the
-            # key as Authorization: Bearer (verified: ?key= and x-goog-api-key
-            # are ignored there; only the native API takes ?key=).
-            req.add_header("Authorization", f"Bearer {key}")
-
-        try:
-            with _open_cred(req, 60) as resp:
-                data = _read_capped_bytes(resp)
-                if _cf_models:
-                    # Translate Cloudflare's catalog shape to OpenAI's.
-                    try:
-                        _res = json.loads(data).get("result", [])
-                        data = json.dumps({"data": [{"id": m.get("name", "")} for m in _res if isinstance(m, dict) and m.get("name")]}).encode()
-                    except Exception:
-                        pass
-                self.send_response(resp.status)
-                self.send_header("Content-Type", resp.headers.get("Content-Type", "application/json"))
-                self.send_header("Content-Length", str(len(data)))
-                self.end_headers()
-                self.wfile.write(data)
-        except HTTPError as e:
-            data = _read_capped_bytes(e)
-            self.send_response(e.code)
-            self.send_header("Content-Type", "application/json")
-            self.send_header("Content-Length", str(len(data)))
-            self.end_headers()
-            self.wfile.write(data)
-        except Exception as e:
-            self._send_json({"error": "upstream error"}, 502)
-
-
-def start_relay():
-    """Start the integrated relay in a daemon thread."""
-    import threading
-    server = ThreadingHTTPServer(("127.0.0.1", RELAY_PORT), RelayHandler)
-    t = threading.Thread(target=server.serve_forever, daemon=True)
-    t.start()
-    print(f"Integrated relay on 127.0.0.1:{RELAY_PORT} (5 providers)")
-    return server
-
-
 def wizard_collect_keys() -> dict:
     print("--- First run wizard ---")
     print()
-    print("RECOMMENDED: Use FreeLLMAPI gateway (one key for all providers).")
-    print("Download FreeLLMAPI-Windows.zip from the releases page and start it first.")
+    print("Enter individual provider API keys (leave blank to skip any).")
+    print("More keys per provider can be added later on the Integrations page.")
     print()
     keys: dict = {}
-    fkey = getpass("FreeLLMAPI unified API key (leave blank to enter individual keys instead): ")
-    if fkey:
-        keys["freellmapi"] = fkey
-        gw_url = input("FreeLLMAPI gateway URL [http://127.0.0.1:3001]: ").strip()
-        keys["freellmapi_url"] = gw_url or "http://127.0.0.1:3001"
-        print("FreeLLMAPI configured. Skipping individual provider keys.")
-        return keys
-    print()
-    print("Enter individual provider API keys (leave blank to skip any):")
     for name in PROVIDER_NAMES:
-        if name == "freellmapi":
-            continue
+        if name in ("codex", "claude_oauth", "gemini_cli"):
+            continue  # sign-in lanes, connected on Integrations
         val = getpass(f"  {name} API key: ")
         if val:
             keys[name] = val
+    _migrate_multi_keys(keys)
     return keys
 
 
@@ -5909,7 +5945,7 @@ class Handler(BaseHTTPRequestHandler):
         _lane_models = _v1_models_by_lane()
         lanes = [{"lane": lane, "model": mdl,
                   "models": _lane_models.get(lane, [mdl]),
-                  "ready": (lane in RELAY_KEYLESS) or unlocked}
+                  "ready": (lane in KEYLESS_PROVIDERS) or unlocked}
                  for lane, mdl in _V1_LANES]
         # The keys table (owner's supplied design, 2026-10-15;
         # multi-key features 2026-10-16): every stored key with its
@@ -6435,37 +6471,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_header("Location", "/login")
                 self.end_headers()
                 return
-            relay_names = [n for n in PROVIDER_NAMES if n.startswith("relay_")]
-            other_names = [n for n in PROVIDER_NAMES if n != "freellmapi" and not n.startswith("relay_")]
-            relay_fields = "".join(
-                '<label>' + n.replace("relay_", "Relay: ") + '<input type="password" name="k_' + n + '" autocomplete="off"></label>'
-                for n in relay_names
-            )
-            relay_section = (
-                "<details style='background:#050505;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:16px;margin-bottom:16px'>"
-                "<summary style='color:#f2f2f2;cursor:pointer;font-size:16px;font-weight:600;font-family:Space Grotesk,sans-serif;letter-spacing:.06em'>Relay Providers</summary>"
-                "<p style='color:#8e8e8e;font-size:14px;margin:12px 0'>Your outside keys via the built-in relay. Pollinations needs no key.</p>"
-                + relay_fields +
-                "</details>"
-            )
+            provider_names = [n for n in PROVIDER_NAMES
+                              if n not in ("codex", "claude_oauth",
+                                           "gemini_cli")]
             fields = "".join(
                 '<label>' + n + '<input type="password" name="k_' + n + '" autocomplete="off"></label>'
-                for n in other_names
+                for n in provider_names
             )
-            freellmapi_section = (
-                "<details style='background:#050505;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:16px;margin-bottom:16px'>"
-                "<summary style='color:#f2f2f2;cursor:pointer;font-size:16px;font-weight:600;font-family:Space Grotesk,sans-serif;letter-spacing:.06em'>FreeLLMAPI Gateway</summary>"
-                "<p style='color:#8e8e8e;font-size:14px;margin:12px 0'>One key for all providers. "
-                "The gateway starts automatically with Nexus-Local on 127.0.0.1:3001.</p>"
-                "<label>FreeLLMAPI unified API key"
-                "<input type=\"password\" name=\"k_freellmapi\" autocomplete=\"off\"></label>"
-                "<label>Gateway URL"
-                "<input type=\"text\" name=\"url_freellmapi\" placeholder=\"http://127.0.0.1:3001\" autocomplete=\"off\"></label>"
-                "<details style='margin-top:16px'>"
-                "<summary style='color:#8e8e8e;cursor:pointer'>Or enter FreeLLMAPI providers keys manually</summary>"
-                "<div style='margin-top:12px'>"
+            providers_section = (
+                "<details open style='background:#050505;border:1px solid rgba(255,255,255,.25);border-radius:10px;padding:16px;margin-bottom:16px'>"
+                "<summary style='color:#f2f2f2;cursor:pointer;font-size:16px;font-weight:600;font-family:Space Grotesk,sans-serif;letter-spacing:.06em'>AI Providers</summary>"
+                "<p style='color:#8e8e8e;font-size:14px;margin:12px 0'>One key per AI here. "
+                "Add more keys for the same AI later on the Integrations page. Pollinations, Kilo, OVH and AI Horde need no key.</p>"
                 + fields +
-                "</div></details>"
                 "</details>"
             )
             _cm_field = ("<label>Current master password<input type='password' name='current_master' required></label>"
@@ -6505,7 +6523,7 @@ class Handler(BaseHTTPRequestHandler):
                     ".st.on{color:#fff}.st.on .sn{background:#f2f2f2;border-color:#000;color:#fff}"
                     ".st.done .sn{background:#8e8e8e;border-color:#8e8e8e;color:#050505}"
                     ".ln{width:24px;height:1px;background:#2a3142}"
-                    ".tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:16px}"
+                    ".tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:8px;margin-bottom:16px}"
                     ".tab{background:#101014;border:1px solid #1a1a1e;border-radius:10px;padding:14px 8px;text-align:center;cursor:pointer;transition:all .18s;color:#f2f2f2}"
                     ".tab:hover{border-color:rgba(255,255,255,.4)}"
                     ".tab.sel{border-color:#f2f2f2;background:rgba(255,255,255,.07);box-shadow:0 0 20px rgba(255,255,255,.12)}"
@@ -6543,7 +6561,6 @@ class Handler(BaseHTTPRequestHandler):
                     "<div class='tabs'>"
                     "<div class='tab sel' onclick='swTab(\"q\",this)'><b>Quick Import</b><span>Paste all at once</span></div>"
                     "<div class='tab' onclick='swTab(\"m\",this)'><b>Manual</b><span>Fill each field</span></div>"
-                    "<div class='tab' onclick='swTab(\"c\",this)'><b>Custom</b><span>Your providers</span></div>"
                     "</div>"
                     "<script>"
                     "function swTab(t,el){"
@@ -6557,19 +6574,9 @@ class Handler(BaseHTTPRequestHandler):
                     "<div class='sec on' id='sec-q'><div class='card'>"
                     "<h3 style='color:#f2f2f2'>Quick Import</h3>"
                     "<p style='color:#8e8e8e;font-size:14px;margin:0 0 12px'>Paste all keys at once, one per line as <code style=\"background:#1a1f2a;padding:2px 6px;border-radius:4px\">name: key</code>. Expand below to see valid names:</p>"
-                    "<details style='margin-bottom:8px;background:#050505;border:1px solid #1a1a1e;border-radius:8px;padding:10px 14px'>"
-                    "<summary style='color:#f2f2f2;cursor:pointer;font-size:14px;font-weight:600'>Relay Providers (5)</summary>"
-                    "<div style='display:flex;flex-wrap:wrap;gap:6px;margin-top:10px'>"
-                    "<span style='background:#050505;color:#d9d9de;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.25);font-family:monospace'>relay_groq</span>"
-                    "<span style='background:#050505;color:#d9d9de;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.25);font-family:monospace'>relay_gemini</span>"
-                    "<span style='background:#050505;color:#d9d9de;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.25);font-family:monospace'>relay_openrouter</span>"
-                    "<span style='background:#050505;color:#d9d9de;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.25);font-family:monospace'>relay_nvidia</span>"
-                    "<span style='background:#050505;color:#d9d9de;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.25);font-family:monospace'>relay_pollinations</span>"
-                    "</div></details>"
                     "<details style='margin-bottom:12px;background:#050505;border:1px solid #1a1a1e;border-radius:8px;padding:10px 14px'>"
-                    "<summary style='color:#f2f2f2;cursor:pointer;font-size:14px;font-weight:600'>FreeLLMAPI Providers (14)</summary>"
+                    "<summary style='color:#f2f2f2;cursor:pointer;font-size:14px;font-weight:600'>AI Providers</summary>"
                     "<div style='display:flex;flex-wrap:wrap;gap:6px;margin-top:10px'>"
-                    "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>freellmapi</span>"
                     "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>groq</span>"
                     "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>google</span>"
                     "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>openrouter</span>"
@@ -6583,7 +6590,7 @@ class Handler(BaseHTTPRequestHandler):
                     "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>kilo</span>"
                     "<span style='background:#050505;color:#f2f2f2;font-size:12px;padding:4px 10px;border-radius:20px;border:1px solid rgba(255,255,255,.12);font-family:monospace'>ovh</span>"
                     "</div></details>"
-                    "<textarea id='bulk' rows='6' oninput='previewKeys()' style='width:100%;box-sizing:border-box;background:#050505;border:1px solid #1a1a1e;border-radius:8px;color:#f2f2f2;padding:14px;font-size:14px;font-family:monospace' placeholder='freellmapi: sk-...&#10;relay_groq: gsk_...&#10;groq: gsk_...&#10;openrouter: sk-or-v1-...'></textarea>"
+                    "<textarea id='bulk' rows='6' oninput='previewKeys()' style='width:100%;box-sizing:border-box;background:#050505;border:1px solid #1a1a1e;border-radius:8px;color:#f2f2f2;padding:14px;font-size:14px;font-family:monospace' placeholder='groq: gsk_...&#10;google: AIza...&#10;openrouter: sk-or-v1-...'></textarea>"
                     "<div id='bulk-preview' style='margin:12px 0;font-size:13px'></div>"
                     "<div style='display:flex;gap:10px'>"
                     "<button type='button' onclick='fillKeys()' style='background:linear-gradient(#ffffff,#a8a8b0);color:#050505;border:1px solid #050505;border-radius:8px;box-shadow:0 0 20px rgba(255,255,255,.25);padding:14px 24px;font-size:13px;font-family:Space Grotesk,sans-serif;font-weight:600;letter-spacing:.14em;text-transform:uppercase;flex:1;cursor:pointer' onmousedown=\"this.style.transform='scale(.97)'\" onmouseup=\"this.style.transform='scale(1)'\">Fill Fields Below</button>"
@@ -6591,7 +6598,7 @@ class Handler(BaseHTTPRequestHandler):
                     "</div>"
                     "</div>"
                     "<script>"
-                    "var VALID_KEYS=['freellmapi','relay_groq','relay_gemini','relay_openrouter','relay_nvidia','groq','google','openrouter','openai','anthropic','nvidia','cloudflare','cohere','huggingface','mistral','zhipu','aihorde','kilo','ovh','pollinations'];"
+                    "var VALID_KEYS=['groq','google','openrouter','openai','anthropic','nvidia','cloudflare','cohere','huggingface','mistral','zhipu','aihorde','kilo','ovh','pollinations'];"
                     "function parseBulk(){"
                     "var lines=document.getElementById('bulk').value.split('\\n');"
                     "var found=[],unknown=[];"
@@ -6631,44 +6638,8 @@ class Handler(BaseHTTPRequestHandler):
                     "<form method='POST' action='/setup'>"
                     "<div class='sec' id='sec-m'><div class='card'>"
                     "<h3>Manual entry</h3><p class='hint'>Expand a section and fill in what you have</p>" +
-                    relay_section + freellmapi_section +
+                    providers_section +
                     "</div></div>"
-                    "<div class='sec' id='sec-c'><div class='card'>"
-                    "<h3>Custom providers</h3><p class='hint'>Add providers not in the list</p>"
-                    "<details>"
-                    "<summary style='color:#f2f2f2'>Via Relay</summary><div class='dbody'>"
-                    "<p class='hint'>Your own endpoint + key, routed through the built-in relay</p>"
-                    "<div id='custom-relay-list'></div>"
-                    "<button type='button' onclick='addCustomRelay()' style='background:#141418;color:#f2f2f2;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:10px 20px;font-size:13px;font-family:Space Grotesk,sans-serif;letter-spacing:.1em;cursor:pointer;margin-top:8px'>+ Add Provider</button>"
-                    "</div></details>"
-                    "<details>"
-                    "<summary style='color:#f2f2f2'>Via FreeLLMAPI</summary><div class='dbody'>"
-                    "<p class='hint'>Routed through your FreeLLMAPI gateway</p>"
-                    "<div id='custom-fl-list'></div>"
-                    "<button type='button' onclick='addCustomFL()' style='background:#141418;color:#f2f2f2;border:1px solid rgba(255,255,255,.35);border-radius:8px;padding:10px 20px;font-size:13px;font-family:Space Grotesk,sans-serif;letter-spacing:.1em;cursor:pointer;margin-top:8px'>+ Add Provider</button>"
-                    "</div></details>"
-                    "<script>"
-                    "var crCount=0;var cfCount=0;"
-                    "function addCustomRelay(){"
-                    "crCount++;"
-                    "var d=document.createElement('div');"
-                    "d.style.cssText='background:#0a0c11;border:1px solid #121214;border-radius:8px;padding:12px;margin-bottom:10px';"
-                    "d.innerHTML='<label>Provider name (lowercase, no spaces)<input type=\"text\" name=\"cr_name_'+crCount+'\" placeholder=\"myprovider\" pattern=\"[a-z0-9_]+\"></label>'"
-                    "+'<label>API endpoint (base URL)<input type=\"text\" name=\"cr_url_'+crCount+'\" placeholder=\"https://api.example.com/v1\"></label>'"
-                    "+'<label>API key<input type=\"password\" name=\"cr_key_'+crCount+'\" autocomplete=\"off\"></label>'"
-                    "+'<button type=\"button\" onclick=\"this.parentElement.remove()\" style=\"background:none;color:#ef4444;border:0;cursor:pointer;font-size:13px;padding:4px\">Remove</button>';"
-                    "document.getElementById('custom-relay-list').appendChild(d);"
-                    "}"
-                    "function addCustomFL(){"
-                    "cfCount++;"
-                    "var d=document.createElement('div');"
-                    "d.style.cssText='background:#0a0c11;border:1px solid #121214;border-radius:8px;padding:12px;margin-bottom:10px';"
-                    "d.innerHTML='<label>Provider name (lowercase, no spaces)<input type=\"text\" name=\"cf_name_'+cfCount+'\" placeholder=\"myprovider\" pattern=\"[a-z0-9_]+\"></label>'"
-                    "+'<label>API key<input type=\"password\" name=\"cf_key_'+cfCount+'\" autocomplete=\"off\"></label>'"
-                    "+'<button type=\"button\" onclick=\"this.parentElement.remove()\" style=\"background:none;color:#ef4444;border:0;cursor:pointer;font-size:13px;padding:4px\">Remove</button>';"
-                    "document.getElementById('custom-fl-list').appendChild(d);"
-                    "}"
-                    "</script></div></div>"
                     + secure_card
                     + ("<button type='submit'>Save My Keys</button>" if user_mode else "<button type='submit'>Encrypt and Finish Setup</button>")
                     + "</form>"
@@ -6890,93 +6861,22 @@ class Handler(BaseHTTPRequestHandler):
             except Exception as e:
                 self.send_error(500, "internal error")
             return
-        # Settings page - update keys after login
+        # Old Update Keys page removed (multi-key system 2026-12-12):
+        # keys are managed per AI on Integrations. Redirect bookmarks.
         if parsed.path == "/updatekeys":
-            info = self._session_info()
-            if not info:
+            if not self._session_info():
                 self.send_response(302)
                 self.send_header("Location", "/login")
                 self.end_headers()
                 return
-            if not (info.get("admin") or info.get("viewer")):
-                self.send_response(403)
-                self.send_header("Content-Type", "text/html")
-                self.end_headers()
-                self._send_body(b"<h1>Admin only</h1>")
-                return
-            # Show current keys (masked) with fields to update. Viewers may
-            # look (owner's choice) but every POST stays refused for them.
-            try:
-                current = getattr(Handler, 'keys', {}) or {}
-            except Exception:
-                current = {}
-            try:
-                sidebar = (Path(__file__).parent / "sidebar.html").read_text(encoding="utf-8")
-            except Exception:
-                sidebar = ""
-            def masked(k):
-                v = current.get(k, "")
-                return f"***{v[-4:]}" if v and len(v) > 4 else ("set" if v else "not set")
-            def disp_name(n):
-                if n.startswith("relay_"):
-                    return "Relay: " + n[6:].replace("_", " ").title()
-                return "FreeLLMAPI: " + n.replace("_", " ").title()
-            def key_row(n):
-                return (f"<label>{disp_name(n)} <span style='color:#f2f2f2;font-size:12px'>({masked(n)})</span>"
-                        f"<input type='password' name='k_{n}' autocomplete='off' placeholder='Leave blank to keep current'></label>")
-            relay_rows = "".join(key_row(n) for n in PROVIDER_NAMES if n.startswith("relay_"))
-            fl_rows = "".join(key_row(n) for n in PROVIDER_NAMES if not n.startswith("relay_"))
-            det_style = ("background:#050505;border:1px solid rgba(255,255,255,.25);border-radius:10px;"
-                         "padding:16px;margin-bottom:14px")
-            sum_style = ("color:#f2f2f2;cursor:pointer;font-size:15px;font-weight:600;"
-                         "font-family:Space Grotesk,sans-serif;letter-spacing:.06em")
-            rows = (
-                f"<details style='{det_style}'><summary style='{sum_style}'>FreeLLMAPI Providers</summary>"
-                f"<div style='margin-top:12px'>{fl_rows}</div></details>"
-                f"<details style='{det_style}'><summary style='{sum_style}'>Relay Providers</summary>"
-                f"<div style='margin-top:12px'>{relay_rows}</div></details>"
-            )
-            page = ("<!DOCTYPE html><html><head><meta charset='utf-8'>"
-                    "<meta name='viewport' content='width=device-width,initial-scale=1'>"
-                    "<title>Nexus - Update Keys</title><link rel='icon' href='/favicon.ico' sizes='any'><link rel='icon' type='image/svg+xml' href='/favicon.svg'><link rel='apple-touch-icon' href='/apple-touch-icon.png'><style>@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;500&display=swap');"
-                    "*{box-sizing:border-box}"
-                    "body{background-color:#050507;background-image:radial-gradient(ellipse 90% 45% at 50% -5%, rgba(255,255,255,.07), transparent 70%);color:#e6e9f0;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',system-ui,sans-serif;margin:0;padding:0}"
-                    ".wrap{max-width:600px;margin:0 auto;padding:20px 16px 40px}"
-                    ".hero{text-align:center;padding:24px 0 16px}"
-                    ".eyebrow{font-family:'Space Grotesk',sans-serif;letter-spacing:.32em;font-size:15px;color:#f2f2f2;margin-bottom:10px}"
-                    "h1{font-family:'Space Grotesk',sans-serif;font-size:32px;margin:0 0 8px;color:#fff;letter-spacing:.08em}"
-                    ".sub{color:#8e8e8e;font-size:14px;margin:0}"
-                    ".card{background:#101014;border:1px solid rgba(255,255,255,.14);border-radius:12px;padding:20px;margin-bottom:14px;margin-top:20px;box-shadow:0 12px 32px rgba(0,0,0,.5),inset 0 1px 0 rgba(255,255,255,.05)}"
-                    "label{display:block;margin:10px 0 4px;color:#8e8e8e;font-size:13px}"
-                    "input{width:100%;background:#050505;border:1px solid #1a1a1e;border-radius:8px;color:#f2f2f2;padding:11px 13px;font-size:14px}"
-                    "input:focus{outline:none;border-color:#f2f2f2;box-shadow:none}"
-                    "button[type='submit']{font-family:Space Grotesk,sans-serif;font-weight:600;font-size:14px;letter-spacing:.22em;text-transform:uppercase;background:linear-gradient(#ffffff,#a8a8b0);color:#050505;border:1px solid #050505;border-radius:8px;box-shadow:inset 0 1px 0 rgba(255,255,255,.5);padding:16px;width:100%;margin-top:16px;cursor:pointer}"
-                    "button[type='submit']:hover{filter:brightness(1.12)}"
-                    ".key-hint{color:#f2f2f2;font-size:11px;font-weight:600}"
-                    ".back{text-align:center;margin-top:16px}"
-                    ".back a{color:#f2f2f2;text-decoration:none;font-size:14px}"
-                    "@keyframes fadeUp{from{opacity:0;transform:translateY(18px)}to{opacity:1;transform:none}}""@keyframes grainShift{0%,100%{transform:translate(0,0)}12%{transform:translate(-3%,-5%)}25%{transform:translate(-8%,3%)}37%{transform:translate(4%,-8%)}50%{transform:translate(-3%,8%)}62%{transform:translate(-8%,3%)}75%{transform:translate(6%,0)}87%{transform:translate(0,6%)}}""@keyframes batDrift{0%,100%{transform:translateY(-50%) translateX(0)}50%{transform:translateY(-60%) translateX(-26px)}}""50%{box-shadow:0 0 26px rgba(255,255,255,.28)}}""body::before{content:\"\";position:fixed;inset:0;z-index:2000;pointer-events:none;background:radial-gradient(ellipse at center,transparent 52%,rgba(0,0,0,.62) 100%)}""body::after{content:\"\";position:fixed;inset:-120px;z-index:2001;pointer-events:none;opacity:.05;background-image:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27140%27%20height%3D%27140%27%3E%3Cfilter%20id%3D%27n%27%3E%3CfeTurbulence%20type%3D%27fractalNoise%27%20baseFrequency%3D%270.85%27%20numOctaves%3D%272%27/%3E%3C/filter%3E%3Crect%20width%3D%27140%27%20height%3D%27140%27%20filter%3D%27url%28%23n%29%27%20opacity%3D%270.55%27/%3E%3C/svg%3E\");animation:grainShift 7s steps(8) infinite}"".hero{position:relative;overflow:hidden;animation:fadeUp .7s cubic-bezier(.2,.7,.3,1) both}"".hero::after{content:\"\";position:absolute;right:-34px;top:50%;width:280px;height:101px;background:url(\"data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20viewBox%3D%270%200%20100%2036%27%3E%3Cpath%20d%3D%27M0%2C14%20L24%2C3%20L39%2C9%20L44%2C1%20L46.5%2C7%20L50%2C5%20L53.5%2C7%20L56%2C1%20L61%2C9%20L76%2C3%20L100%2C14%20L90%2C20%20L83%2C16%20L75%2C24%20L67%2C18%20L59%2C28%20L54%2C22%20L50%2C30%20L46%2C22%20L41%2C28%20L33%2C18%20L25%2C24%20L17%2C16%20L10%2C20%20Z%27%20fill%3D%27%23f2f2f2%27/%3E%3C/svg%3E\") no-repeat center/contain;opacity:.07;pointer-events:none;animation:batDrift 11s ease-in-out infinite}"".steps{animation:fadeUp .7s .08s cubic-bezier(.2,.7,.3,1) both}"".tabs{animation:fadeUp .7s .14s cubic-bezier(.2,.7,.3,1) both}"".tab.sel{}"".sec.on .card{animation:fadeUp .5s cubic-bezier(.2,.7,.3,1) both}"
-                    "</style></head><body>" + _NX_LOADER_DIV + sidebar + "<div class='wrap'>"
-                    "<div class='hero'><div class='eyebrow'>NEXUS</div>"
-                    "<h1>Update Keys</h1>"
-                    "<p class='sub'>Only fill in the keys you want to change</p></div>"
-                    "<div class='card'>"
-                    "<form method='POST' action='/updatekeys'>" + rows +
-                    "<label>Confirm Password<input type='password' name='password' required></label>"
-                    "<button type='submit'>Save Changes</button>"
-                    "</form></div>"
-                    "<p class='back'><a href='/'>← Back to Dashboard</a></p>"
-                    "</div><script>" + _NX_LOADER_JS + "</script></body></html>")
-            self.send_response(200)
-            self.send_header("Content-Type", "text/html")
-            self.send_header("Cache-Control", "no-cache, no-store, must-revalidate")
+            self.send_response(302)
+            self.send_header("Location", "/integrations")
             self.end_headers()
-            self._send_body(page.encode())
             return
         # Connections page - provider status for every signed-in user.
         # Friends get the same page read-only plus a bring-your-own-key
         # section (rendered client-side for non-admins, backed by
-        # /api/mykeys); admins keep full management via Update Keys/Admin.
+        # /api/mykeys); admins manage shared keys on Integrations.
         if parsed.path == "/integrations":
             # Integrations overview: what Nexus is connected to (external
             # API, alert channels, provider lanes, backup mirror). Any
@@ -7080,7 +6980,7 @@ class Handler(BaseHTTPRequestHandler):
             _dis_lh = _disabled_providers()
             _lanes_lh = []
             for _n in _ordered_provider_names():
-                _keyless_lh = _n in RELAY_KEYLESS
+                _keyless_lh = _n in KEYLESS_PROVIDERS
                 if _n in _dis_lh:
                     _st_lh = "off"
                 elif _locked_lh and not _keyless_lh:
@@ -7222,46 +7122,12 @@ class Handler(BaseHTTPRequestHandler):
                             "daily_tokens": provider_data.get("daily_tokens", {"limit": None, "notes": "", "source": ""}),
                             "monthly_tokens": provider_data.get("monthly_tokens", {"limit": None, "notes": "", "source": ""}),
                         },
-                        "key_configured": bool(_ekeys_q.get(name)) or name in ("aihorde", "kilo", "ovh", "pollinations", "relay_pollinations"),
+                        "key_configured": bool(_ekeys_q.get(name)) or name in KEYLESS_PROVIDERS,
                         "down": _provider_down(name),
                         "health": _health_fields(name),
                         "daily_usage": {"requests": 0, "tokens": 0},
                         "monthly_usage": {"requests": 0, "tokens": 0},
                     })
-                # Add custom providers
-                for k in _ekeys_q.keys():
-                    if k.startswith("custom_relay_") and not k.endswith("_url"):
-                        cname = k[len("custom_relay_"):]
-                        quotas["providers"].append({
-                            "provider": k,
-                            "display_name": f"Relay: {cname.title()} (Custom)",
-                            "caps": ["chat"],
-                            "disabled": k in _disabled_providers(),
-                            "reset": "",
-                            "history": {"requests": [0] * 7, "tokens": [0] * 7},
-                            "limits": {},
-                            "key_configured": True,
-                            "down": _provider_down(k),
-                            "health": _health_fields(k),
-                            "daily_usage": {"requests": 0, "tokens": 0},
-                            "monthly_usage": {"requests": 0, "tokens": 0},
-                        })
-                    elif k.startswith("custom_fl_"):
-                        cname = k[len("custom_fl_"):]
-                        quotas["providers"].append({
-                            "provider": k,
-                            "display_name": f"FreeLLMAPI: {cname.title()} (Custom)",
-                            "caps": ["chat"],
-                            "disabled": k in _disabled_providers(),
-                            "reset": "",
-                            "history": {"requests": [0] * 7, "tokens": [0] * 7},
-                            "limits": {},
-                            "key_configured": True,
-                            "down": _provider_down(k),
-                            "health": _health_fields(k),
-                            "daily_usage": {"requests": 0, "tokens": 0},
-                            "monthly_usage": {"requests": 0, "tokens": 0},
-                        })
             if os.path.exists(USAGE_PATH):
                 with open(USAGE_PATH) as f:
                     for line in f:
@@ -7556,44 +7422,50 @@ class Handler(BaseHTTPRequestHandler):
                 import urllib.request, json as js
                 keys = self._effective_keys()
                 vault_key = keys.get(provider, "") if isinstance(keys, dict) else ""
-                if provider in ("google", "relay_gemini"):
-                    # Google's OpenAI-compat endpoint has no /models; use the
-                    # native API with ?key= instead.
-                    gkey = keys.get("google") or keys.get("relay_gemini") or ""
-                    url = ("https://generativelanguage.googleapis.com/v1beta/models?key="
-                           + _urlquote(gkey, safe="")) if gkey else ""
-                elif provider == "anthropic":
-                    # Native Messages API host; the model list is
-                    # fetched directly with the effective key below.
-                    url = "https://api.anthropic.com/v1/models"
-                elif provider in RELAY_UPSTREAMS:
-                    # Route through the integrated relay; it attaches the
-                    # user's key and proxies to the upstream.
-                    url = f"http://127.0.0.1:{RELAY_PORT}/{provider}/v1/models"
-                elif provider == "freellmapi":
-                    gw_url = (keys.get("freellmapi_url") or "").strip()
-                    url = (gw_url.rstrip("/") if gw_url else "http://127.0.0.1:3001") + "/v1/models"
+                _own_mk = (self._session_info() or {}).get("userkeys") or {}
+                if provider in _own_mk:
+                    _cands = [vault_key] if vault_key else []
                 else:
-                    # Direct providers - try engine
-                    url = "http://127.0.0.1:3001/v1/models"
-                if not url:
-                    raise ValueError("no key configured")
-                # No auth header needed: the relay strips it and attaches the
-                # real key; native endpoints use ?key= above.
-                req = urllib.request.Request(url)
-                # Pass the effective (per-user) key so the relay uses the
-                # friend's own key for model discovery when present.
-                if provider in RELAY_UPSTREAMS:
-                    req.add_header("X-Relay-Token", RELAY_TOKEN)
-                    if vault_key:
-                        req.add_header("X-Vault-Key", vault_key)
-                if provider == "anthropic":
-                    if not vault_key:
-                        raise ValueError("no key configured")
-                    req.add_header("x-api-key", vault_key)
-                    req.add_header("anthropic-version", "2023-06-01")
-                with _open_cred(req, 10) as resp:
-                    data = js.loads(_read_capped(resp))
+                    _cands = _enabled_keys(Handler.keys or {}, provider) \
+                        or ([vault_key] if vault_key else [])
+                data = None
+                _last_exc = None
+                for _cand in (_cands or [""]):
+                    try:
+                        if provider == "google":
+                            # Native API: OpenAI-compat endpoint has no /models.
+                            if not _cand:
+                                raise ValueError("no key configured")
+                            url = ("https://generativelanguage.googleapis.com"
+                                   "/v1beta/models?key=" + _urlquote(_cand, safe=""))
+                            req = urllib.request.Request(url)
+                            with _open_cred(req, 10) as resp:
+                                data = js.loads(_read_capped(resp))
+                        elif provider == "anthropic":
+                            if not _cand:
+                                raise ValueError("no key configured")
+                            req = urllib.request.Request(
+                                "https://api.anthropic.com/v1/models")
+                            req.add_header("x-api-key", _cand)
+                            req.add_header("anthropic-version", "2023-06-01")
+                            with _open_cred(req, 10) as resp:
+                                data = js.loads(_read_capped(resp))
+                        elif provider in PROVIDER_UPSTREAMS:
+                            data = _upstream_call(provider, "/models",
+                                                  key=_cand, timeout=10)
+                        else:
+                            raise ValueError("unknown provider")
+                        _note_key_result(provider, _cand, True)
+                        break
+                    except HTTPError as e:
+                        _note_key_result(provider, _cand, False, e.code)
+                        _last_exc = e
+                    except Exception as e:
+                        _note_key_result(provider, _cand, False, 502)
+                        _last_exc = e
+                if data is None:
+                    raise _last_exc or ValueError("no key configured")
+                if True:
                     if isinstance(data, list):
                         # e.g. AI Horde: [{"name": "...", ...}]
                         models = [m.get("name", "") for m in data if isinstance(m, dict) and m.get("name")]
@@ -7612,7 +7484,7 @@ class Handler(BaseHTTPRequestHandler):
                     # paid models — its free lane is the :free suffix. Every
                     # other provider's key is already a free/freemium tier,
                     # so their full rosters stay.
-                    elif provider in ("openrouter", "relay_openrouter"):
+                    elif provider == "openrouter":
                         models = [m for m in models if m.endswith(":free")]
                     elif provider == "kilo":
                         # Kilo's catalog is mostly paid (401 keyless); only its
@@ -7631,7 +7503,7 @@ class Handler(BaseHTTPRequestHandler):
                         models = [m for m in models if cap in _model_caps(provider, m)]
                     # Pollinations' catalog only lists text models, but its image
                     # service (image.pollinations.ai) serves flux/turbo — inject them.
-                    if provider in ("pollinations", "relay_pollinations"):
+                    if provider == "pollinations":
                         if cap == "image":
                             models = ["flux", "turbo"]
                         elif cap == "all":
@@ -7647,7 +7519,7 @@ class Handler(BaseHTTPRequestHandler):
                 pass
             # Injections must also apply when the upstream listing itself failed
             _cap2 = parse_qs(parsed.query).get("cap", ["chat"])[0]
-            if provider in ("pollinations", "relay_pollinations") and _cap2 == "image" and not models:
+            if provider in ("pollinations") and _cap2 == "image" and not models:
                 models = ["flux", "turbo"]
             if provider == "huggingface" and _cap2 == "video" and not models:
                 models = ["Lightricks/LTX-Video"]
@@ -7712,7 +7584,7 @@ class Handler(BaseHTTPRequestHandler):
                 self.send_error(500, "internal error")
             return
         if parsed.path == "/mykeys":
-            # Friend's personal key vault page (friends only; admins use Update Keys)
+            # Friend's personal key vault page (friends only; admins use Integrations)
             info = self._session_info()
             if not info:
                 self.send_response(302)
@@ -7721,7 +7593,7 @@ class Handler(BaseHTTPRequestHandler):
                 return
             if info.get("admin"):
                 self.send_response(302)
-                self.send_header("Location", "/updatekeys")
+                self.send_header("Location", "/integrations")
                 self.end_headers()
                 return
             if info.get("viewer"):
@@ -7854,36 +7726,6 @@ class Handler(BaseHTTPRequestHandler):
             v = form.get("k_" + n, [""])[0].strip()
             if v:
                 keys[n] = v
-        import re
-        for fk in list(form.keys()):
-            m = re.match(r"^cr_name_(\d+)$", fk)
-            if m:
-                idx = m.group(1)
-                name = form.get(fk, [""])[0].strip().lower()
-                url = form.get(f"cr_url_{idx}", [""])[0].strip()
-                key = form.get(f"cr_key_{idx}", [""])[0].strip()
-                if name and url and key and re.match(r"^[a-z0-9_]+$", name):
-                    if not _public_base_url_ok(url):
-                        self._set_json_headers(400)
-                        self.wfile.write(json.dumps({"error": "custom provider URL must be a public http(s) address"}).encode())
-                        return
-                    keys[f"custom_relay_{name}"] = key
-                    keys[f"custom_relay_{name}_url"] = url
-        for fk in list(form.keys()):
-            m = re.match(r"^cf_name_(\d+)$", fk)
-            if m:
-                idx = m.group(1)
-                name = form.get(fk, [""])[0].strip().lower()
-                key = form.get(f"cf_key_{idx}", [""])[0].strip()
-                if name and key and re.match(r"^[a-z0-9_]+$", name):
-                    keys[f"custom_fl_{name}"] = key
-        gw_url = form.get("url_freellmapi", [""])[0].strip()
-        if gw_url:
-            if not _public_base_url_ok(gw_url):
-                self._set_json_headers(400)
-                self.wfile.write(json.dumps({"error": "gateway URL must be a public http(s) address"}).encode())
-                return
-            keys["freellmapi_url"] = gw_url
         if any(len(v) > _USERKEY_VALUE_CAP for v in keys.values()):
             self._set_json_headers(400)
             self.wfile.write(json.dumps({"error": "a key value is too long (512 characters max)"}).encode())
@@ -8094,43 +7936,12 @@ class Handler(BaseHTTPRequestHandler):
                 v = form.get("k_" + n, [""])[0].strip()
                 if v:
                     keys[n] = v
-            # Custom relay providers: cr_name_N, cr_url_N, cr_key_N
-            import re
-            for fk in list(form.keys()):
-                m = re.match(r"^cr_name_(\d+)$", fk)
-                if m:
-                    idx = m.group(1)
-                    name = form.get(fk, [""])[0].strip().lower()
-                    url = form.get(f"cr_url_{idx}", [""])[0].strip()
-                    key = form.get(f"cr_key_{idx}", [""])[0].strip()
-                    if name and url and key and re.match(r"^[a-z0-9_]+$", name):
-                        if not _public_base_url_ok(url):
-                            self._set_json_headers(400)
-                            self.wfile.write(json.dumps({"error": "custom provider URL must be a public http(s) address"}).encode())
-                            return
-                        keys[f"custom_relay_{name}"] = key
-                        keys[f"custom_relay_{name}_url"] = url
-            # Custom FreeLLMAPI providers: cf_name_N, cf_key_N
-            for fk in list(form.keys()):
-                m = re.match(r"^cf_name_(\d+)$", fk)
-                if m:
-                    idx = m.group(1)
-                    name = form.get(fk, [""])[0].strip().lower()
-                    key = form.get(f"cf_key_{idx}", [""])[0].strip()
-                    if name and key and re.match(r"^[a-z0-9_]+$", name):
-                        keys[f"custom_fl_{name}"] = key
-            gw_url = form.get("url_freellmapi", [""])[0].strip()
-            if gw_url:
-                if not _public_base_url_ok(gw_url):
-                    self._set_json_headers(400)
-                    self.wfile.write(json.dumps({"error": "gateway URL must be a public http(s) address"}).encode())
-                    return
-                keys["freellmapi_url"] = gw_url
+            _migrate_multi_keys(keys)
             if _cur_keys:
                 # Internal entries the form does not carry (the TOTP
                 # secret / pending secret) survive a key replacement.
                 for _ik, _iv in _cur_keys.items():
-                    if _ik.startswith("_") and _ik not in keys:
+                    if _ik.startswith("_") and _ik != "_multi" and _ik not in keys:
                         keys[_ik] = _iv
             with _KEYS_LOCK:
                 if not _entry_keys_exist and key_path.exists():
@@ -8184,7 +7995,7 @@ class Handler(BaseHTTPRequestHandler):
                     _cur_keys = _rc_keys
                     keys_exist = True
                     for _ik, _iv in _rc_keys.items():
-                        if _ik.startswith("_") and _ik not in keys:
+                        if _ik.startswith("_") and _ik != "_multi" and _ik not in keys:
                             keys[_ik] = _iv
                 encrypt_keys(keys, pw, key_path)
                 os.chmod(key_path, 0o600)
@@ -8206,7 +8017,6 @@ class Handler(BaseHTTPRequestHandler):
                 # keep serving the OLD keys until restart) and every
                 # session minted under the old master dies.
                 Handler.keys = keys
-                register_custom_providers(keys)
                 SESSIONS.clear()
                 # Wave 11 (F7/F8/F9): S8 mirrored change_master
                 # incompletely — a proven /setup rotation now revokes
@@ -8229,6 +8039,8 @@ class Handler(BaseHTTPRequestHandler):
                     _v1usage = V1KEY_PATH.with_name("v1usage.json")
                     if _v1usage.exists():
                         _v1usage.unlink()
+                    if KEYTOGGLES_PATH.exists():
+                        KEYTOGGLES_PATH.unlink()
                 except Exception:
                     pass
                 with _V1KEYS_LOCK:
@@ -8240,51 +8052,160 @@ class Handler(BaseHTTPRequestHandler):
             self.end_headers()
             return
         if parsed.path == "/updatekeys":
+            # Removed with the old page; keys live on Integrations now.
+            self._set_json_headers(410)
+            self.wfile.write(json.dumps(
+                {"error": "Update Keys moved to Integrations"}).encode())
+            return
+        if parsed.path == "/api/multikeys":
+            # Multi-key management (admin only). Add/remove require
+            # master-password proof (they re-encrypt keys.enc).
+            # Toggle is instant with the admin session alone (owner
+            # order 2026-12-12): the flag persists in keytoggles.json.
             info = self._session_info()
-            if not info:
-                self._set_json_headers(401)
-                self.wfile.write(json.dumps({"error": "not logged in"}).encode())
-                return
-            if not info.get("admin"):
+            if not info or not info.get("admin"):
                 self._set_json_headers(403)
                 self.wfile.write(json.dumps({"error": "admin only"}).encode())
                 return
+            if not self._ip_gate():
+                return
             length = int(self.headers.get("Content-Length", 0))
-            form = parse_qs(self.rfile.read(length).decode())
-            pw = form.get("password", [""])[0]
+            try:
+                data = json.loads(self.rfile.read(length) or b"{}")
+            except Exception:
+                data = {}
+            if not isinstance(data, dict):
+                data = {}
+            prov = str(data.get("provider") or "")
+            action = str(data.get("action") or "list")
+            if prov not in PROVIDER_NAMES or prov in (
+                    "codex", "claude_oauth", "gemini_cli"):
+                self._set_json_headers(400)
+                self.wfile.write(json.dumps(
+                    {"error": "unknown provider"}).encode())
+                return
+            if action == "list":
+                if isinstance(Handler.keys, dict):
+                    _apply_key_toggles(Handler.keys)
+                self._set_json_headers(200)
+                self.wfile.write(json.dumps(
+                    {"keys": _masked_multi(Handler.keys or {}, prov)}
+                ).encode())
+                return
+            if action not in ("add", "remove", "toggle"):
+                self._set_json_headers(400)
+                self.wfile.write(json.dumps(
+                    {"error": "unknown action"}).encode())
+                return
+            if action == "toggle":
+                with _KEYS_LOCK:
+                    keys = Handler.keys
+                    if not isinstance(keys, dict):
+                        self._set_json_headers(409)
+                        self.wfile.write(json.dumps(
+                            {"error": "vault is locked; sign in again"}
+                        ).encode())
+                        return
+                    _migrate_multi_keys(keys)
+                    entries = _multi_entries(keys, prov)
+                    try:
+                        idx = int(data.get("index", -1))
+                    except (TypeError, ValueError):
+                        idx = -1
+                    if idx < 0 or idx >= len(entries):
+                        self._set_json_headers(400)
+                        self.wfile.write(json.dumps(
+                            {"error": "no such key"}).encode())
+                        return
+                    entries[idx] = dict(
+                        entries[idx],
+                        enabled=not entries[idx].get("enabled", True))
+                    keys.setdefault("_multi", {})[prov] = entries
+                    try:
+                        _persist_key_toggles(keys, prov)
+                    except Exception:
+                        entries[idx] = dict(
+                            entries[idx],
+                            enabled=not entries[idx].get("enabled", True))
+                        self._set_json_headers(500)
+                        self.wfile.write(json.dumps(
+                            {"error": "could not save toggle"}
+                        ).encode())
+                        return
+                    _sync_primary_key(keys, prov)
+                _audit("Providers", f"Multi-key toggle for {prov}")
+                self._set_json_headers(200)
+                self.wfile.write(json.dumps(
+                    {"ok": True,
+                     "keys": _masked_multi(keys, prov)}).encode())
+                return
+            pw = str(data.get("password") or "")
             if not pw:
                 self._set_json_headers(400)
-                self.wfile.write(json.dumps({"error": "password required"}).encode())
+                self.wfile.write(json.dumps(
+                    {"error": "enter your master password first"}).encode())
                 return
             with _KEYS_LOCK:
-                key_path = Path(__file__).parent / "keys.enc"
                 keys = _master_proof(pw)
                 if keys is None:
                     self._set_json_headers(401)
-                    self.wfile.write(json.dumps({"error": "wrong password"}).encode())
+                    self.wfile.write(json.dumps(
+                        {"error": "wrong master password"}).encode())
                     return
-                # Update with new values (blank = keep current)
-                updated = 0
-                for n in PROVIDER_NAMES:
-                    v = form.get("k_" + n, [""])[0].strip()
-                    if v:
-                        keys[n] = v
-                        updated += 1
-                gw_url = form.get("url_freellmapi", [""])[0].strip()
-                if gw_url:
-                    if not _public_base_url_ok(gw_url):
+                _migrate_multi_keys(keys)
+                multi = keys.setdefault("_multi", {})
+                entries = _multi_entries(keys, prov)
+                if action == "add":
+                    v = str(data.get("key") or "").strip()
+                    if not v:
                         self._set_json_headers(400)
-                        self.wfile.write(json.dumps({"error": "gateway URL must be a public http(s) address"}).encode())
+                        self.wfile.write(json.dumps(
+                            {"error": "paste a key first"}).encode())
                         return
-                    keys["freellmapi_url"] = gw_url
-                    updated += 1
-                encrypt_keys(keys, pw, key_path)
-                os.chmod(key_path, 0o600)
-                Handler.keys = keys  # refresh in-memory
-                register_custom_providers(keys)
-            self.send_response(302)
-            self.send_header("Location", "/console")
-            self.end_headers()
+                    if len(v) > 512:
+                        self._set_json_headers(400)
+                        self.wfile.write(json.dumps(
+                            {"error": "key is too long"}).encode())
+                        return
+                    if len(entries) >= 10:
+                        self._set_json_headers(400)
+                        self.wfile.write(json.dumps(
+                            {"error": "maximum 10 keys per AI"}).encode())
+                        return
+                    if v in [str(e["key"]) for e in entries]:
+                        self._set_json_headers(400)
+                        self.wfile.write(json.dumps(
+                            {"error": "that key is already saved"}).encode())
+                        return
+                    entries.append({"key": v, "enabled": True})
+                else:
+                    try:
+                        idx = int(data.get("index", -1))
+                    except (TypeError, ValueError):
+                        idx = -1
+                    if idx < 0 or idx >= len(entries):
+                        self._set_json_headers(400)
+                        self.wfile.write(json.dumps(
+                            {"error": "no such key"}).encode())
+                        return
+                    entries.pop(idx)
+                multi[prov] = entries
+                _sync_primary_key(keys, prov)
+                if not entries:
+                    keys.pop(prov, None)
+                encrypt_keys(keys, pw, Path(__file__).parent / "keys.enc")
+                # Removed key's flag is cleaned; a re-added key starts
+                # enabled. Best-effort: keys.enc already persisted.
+                try:
+                    _persist_key_toggles(keys, prov)
+                except Exception:
+                    pass
+                os.chmod(Path(__file__).parent / "keys.enc", 0o600)
+                Handler.keys = keys
+            _audit("Providers", f"Multi-key {action} for {prov}")
+            self._set_json_headers(200)
+            self.wfile.write(json.dumps(
+                {"ok": True, "keys": _masked_multi(keys, prov)}).encode())
             return
         if parsed.path == "/api/2fa_qr":
             # QR for a PENDING 2FA enrollment. POST only: the caller must
@@ -8693,7 +8614,7 @@ class Handler(BaseHTTPRequestHandler):
                 self._set_json_headers(400)
                 self.wfile.write(json.dumps({"error": "invalid JSON"}).encode())
                 return
-            if _provider_blocked("groq", exclude=self._cap_res) or _provider_blocked("relay_groq"):
+            if _provider_blocked("groq", exclude=self._cap_res):
                 self._set_json_headers(403)
                 self.wfile.write(json.dumps({"error": "voice input is unavailable — the Groq provider is disabled or over its daily limit"}).encode())
                 return
@@ -8900,7 +8821,7 @@ class Handler(BaseHTTPRequestHandler):
             elif mode == "image":
                 # Image generation routed by the picked provider/model:
                 #   aihorde           -> AI Horde async queue
-                #   google/relay_gemini -> Gemini native image call
+                #   google -> Gemini native image call
                 #   pollinations/etc  -> Pollinations image service (flux/turbo)
                 # Pollinations is the substitute only when no provider was
                 # hand-picked for Image mode; explicit picks fail honestly.
@@ -8909,7 +8830,7 @@ class Handler(BaseHTTPRequestHandler):
                 _img = None
                 _fail = None  # why the picked provider could not produce an image
                 _used_p, _used_m = provider, model
-                if provider in ("cloudflare", "google", "relay_gemini"):
+                if provider in ("cloudflare", "google"):
                     # These branches interpolate the model id into a
                     # URL path with the shared token attached (run-5).
                     _mpath = _safe_model_path(model)
@@ -8919,44 +8840,18 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         model = _mpath
                         _used_m = _mpath
-                _disp = {"google": "Google Gemini", "relay_gemini": "Relay Gemini",
+                _disp = {"google": "Google Gemini",
                          "cloudflare": "Cloudflare", "aihorde": "AI Horde"}.get(provider, provider or "The picked provider")
                 def _img_blocked(p):
-                    # Google image spends land on the google slot or
-                    # its relay twin — either being governed blocks it.
-                    # Wave 12 (C2): the base reservation is tagged
-                    # with the picked provider BEFORE this pre-check
-                    # (below), so a peer's in-flight attempt is
-                    # visible here; exclude=self keeps this request
-                    # from counting itself (the transcribe pattern).
-                    # Wave 16 (run-15 caps CAPS15-4): ONE google key
-                    # funds BOTH picks while spends meter under the
-                    # pick name, so the pair is judged SUMMED — the
-                    # wave-15 TTS also= shape. The old OR of two
-                    # single-name checks never saw the twin name's
-                    # spends against this name's limit.
-                    # Wave 17 (run-16 caps CAPS16-1): the summed
-                    # form must ALSO judge both names' LIMITS — the
-                    # wave-16 single call read only google's limit,
-                    # so a relay_gemini-only (or stricter-relay)
-                    # limit bound nothing. The two also= calls are
-                    # OR'd: each sums both names' spends against
-                    # its own name's limit. (NOT a TTS transplant:
-                    # TTS's single-name pick-leg under-judges
-                    # twin-metered image spends.)
-                    if p in ("google", "relay_gemini"):
-                        return (_provider_blocked("google", exclude=self._cap_res, also="relay_gemini")
-                                or _provider_blocked("relay_gemini", exclude=self._cap_res, also="google"))
                     return _provider_blocked(p, exclude=self._cap_res)
                 # Wave 12 (C2): born-tagged — tag the base
                 # reservation with the picked provider BEFORE the
                 # first governance check (_pblocked just below and
                 # every branch recheck), so a peer's check can see
                 # this in-flight attempt.
-                if provider in ("aihorde", "cloudflare", "google",
-                                "relay_gemini"):
+                if provider in ("aihorde", "cloudflare", "google"):
                     self._cap_res["provider"] = provider
-                elif provider in ("pollinations", "relay_pollinations"):
+                elif provider == "pollinations":
                     # Wave 13 (run-12 caps): tag the PICK name — the
                     # old normalisation to "pollinations" split the
                     # lane's accounting across two names, so the
@@ -8967,8 +8862,8 @@ class Handler(BaseHTTPRequestHandler):
                     # share the pick name (the console's limit key).
                     self._cap_res["provider"] = provider
                 _pblocked = bool(_img_explicit and provider in (
-                    "aihorde", "cloudflare", "google", "relay_gemini",
-                    "pollinations", "relay_pollinations")
+                    "aihorde", "cloudflare", "google",
+                    "pollinations")
                     and _img_blocked(provider))
                 if _pblocked:
                     _fail = "the admin has disabled that provider (or it reached its daily limit)"
@@ -9101,8 +8996,8 @@ class Handler(BaseHTTPRequestHandler):
                                 _fail = f"Cloudflare returned an error ({_he.code})"
                             except Exception:
                                 _fail = "the request to Cloudflare failed (network or timeout)"
-                    elif provider in ("google", "relay_gemini") and model and not _pblocked and not _img_blocked(provider):
-                        gk = (_ekeys or {}).get("google") or (_ekeys or {}).get("relay_gemini") or ""
+                    elif provider == "google" and model and not _pblocked and not _img_blocked(provider):
+                        gk = (_ekeys or {}).get("google") or ""
                         if not gk:
                             _fail = ("no Google key is available — the shared vault is still locked "
                                      "(an admin sign-in unlocks it) or no Google key is configured")
@@ -9141,13 +9036,13 @@ class Handler(BaseHTTPRequestHandler):
                         # An explicit pick that failed gets an honest error
                         # naming why — never a silent swap (owner report
                         # 2026-10-10: picked Gemini, silently got Pollinations).
-                        _may_substitute = (provider in ("pollinations", "relay_pollinations")
+                        _may_substitute = (provider in ("pollinations")
                                            or provider in (None, "", "auto") or not _img_explicit)
                         # Wave 13: a pollinations-pair pick substitutes
                         # under its OWN name; any other pick
                         # substitutes under "pollinations".
                         _sub_p = provider if provider in (
-                            "pollinations", "relay_pollinations") \
+                            "pollinations") \
                             else "pollinations"
                         # Wave 15 (run-14 caps CAPS14-2): check
                         # BEFORE re-tagging. Wave 12 tagged first,
@@ -9166,8 +9061,8 @@ class Handler(BaseHTTPRequestHandler):
                         # check before either retagged (2 at
                         # limit 1).
                         if _may_substitute and not _pblocked and _provider_blocked_and_tag(_sub_p, self._cap_res):
-                            _img = _pollinations(model if provider in ("pollinations", "relay_pollinations") else "flux")
-                            if _img and provider not in ("pollinations", "relay_pollinations"):
+                            _img = _pollinations(model if provider in ("pollinations") else "flux")
+                            if _img and provider not in ("pollinations"):
                                 _used_p, _used_m = "pollinations", "flux"
                     # Trace for the composer: what was picked, whether it
                     # produced the image, and any fallback that ran.
@@ -9176,7 +9071,7 @@ class Handler(BaseHTTPRequestHandler):
                     _eff_fail = _fail or ("AI Horde did not finish the image in time"
                                           if provider == "aihorde" else
                                           "Nexus has no image-generation route for this provider"
-                                          if provider not in ("cloudflare", "google", "relay_gemini")
+                                          if provider not in ("cloudflare", "google")
                                           else "did not produce an image")
                     if _img:
                         if _used_p != _picked and _picked not in ("auto", ""):
@@ -9186,7 +9081,7 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         _itr.append({"p": _picked, "m": model, "ok": False,
                                      "e": str(_eff_fail)[:160]})
-                        if _may_substitute and _picked not in ("pollinations", "relay_pollinations"):
+                        if _may_substitute and _picked not in ("pollinations"):
                             _itr.append({"p": "pollinations", "m": "flux",
                                          "ok": False, "e": "image generation failed"})
                     if _img:
@@ -9199,7 +9094,7 @@ class Handler(BaseHTTPRequestHandler):
                                        "user": _chat_label, "ok": True})
                         self._set_json_headers(200)
                         self.wfile.write(json.dumps({"reply": f"![Generated image]({_img})", "image_url": _img, "used_provider": _used_p, "used_model": _used_m, "trace": _itr}).encode())
-                    elif provider in ("pollinations", "relay_pollinations"):
+                    elif provider == "pollinations":
                         self._set_json_headers(502)
                         self.wfile.write(json.dumps({"error": "image generation failed, try again", "trace": _itr}).encode())
                     else:
@@ -9219,7 +9114,7 @@ class Handler(BaseHTTPRequestHandler):
                 import io as _io, wave as _wave, uuid as _uuid, re as _re_v
                 _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36"}
                 _text = (message or "").strip()[:1200]
-                _prov = provider if provider in ("groq", "relay_groq") else "groq"
+                _prov = provider if provider in ("groq") else "groq"
                 _gk = (_ekeys or {}).get(_prov) or (_ekeys or {}).get("groq") or ""
                 _mdl = model if (model and "orpheus" in model) else "canopylabs/orpheus-v1-english"
                 _voice = "sami" if "arabic" in _mdl else "troy"
@@ -9542,8 +9437,8 @@ class Handler(BaseHTTPRequestHandler):
             _fallback_candidates = []
             if provider == "auto":
                 if routing == "save":
-                    pref_list = ["groq", "relay_groq", "pollinations", "relay_pollinations",
-                                 "openrouter", "relay_openrouter"]
+                    pref_list = ["groq", "pollinations",
+                                 "openrouter"]
                 elif routing == "auto":
                     ml = (message or "").lower()
                     if mode == "code" or any(k in ml for k in
@@ -9552,11 +9447,10 @@ class Handler(BaseHTTPRequestHandler):
                     else:
                         routing_eff = "save"
                     routing = routing_eff
-                    pref_list = (["relay_gemini", "google", "relay_openrouter", "openrouter",
-                                  "relay_nvidia", "nvidia", "mistral", "cohere",
-                                  "pollinations", "relay_pollinations"]
+                    pref_list = (["google", "openrouter", "nvidia", "mistral", "cohere",
+                                  "pollinations"]
                                  if routing_eff == "quality" else
-                                 ["groq", "relay_groq", "pollinations", "relay_pollinations"])
+                                 ["groq", "pollinations"])
                 else:  # quality
                     # Quality-first (owner order 2026-11-09): when no model is
                     # picked, Auto tries the BEST & STRONGEST free models
@@ -9569,14 +9463,11 @@ class Handler(BaseHTTPRequestHandler):
                     # Auto request while the vault is locked (every
                     # restart, until the owner signs in) found NO
                     # candidates at all and died on a misleading 400.
-                    pref_list = ["relay_openrouter", "openrouter",
-                                 "relay_nvidia", "nvidia",
-                                 "anthropic", "openai", "cohere",
-                                 "relay_gemini", "google", "mistral",
-                                 "relay_groq", "groq",
-                                 "pollinations", "relay_pollinations"]
+                    pref_list = ["openrouter", "nvidia",
+                                 "anthropic", "openai", "cohere", "google", "mistral", "groq",
+                                 "pollinations"]
                 for cand in pref_list:
-                    if (_ekeys or {}).get(cand) or cand in RELAY_KEYLESS:
+                    if (_ekeys or {}).get(cand) or cand in KEYLESS_PROVIDERS:
                         cand_model = model or _DEFAULT_MODELS.get(cand, "")
                         if cand_model:
                             _auto_candidates.append((cand, cand_model))
@@ -9616,15 +9507,38 @@ class Handler(BaseHTTPRequestHandler):
                     handover_from=handover_from, for_provider=prov)
                 return _m
 
-            def _attempt(prov, mdl, timeout, msgs=None):
+            def _attempt(prov, mdl, timeout, msgs=None, _key=None):
                 # Per-provider timeout override (console setting).
                 _pto = (_SETTINGS.get("provider_timeouts") or {}).get(prov)
                 if _pto:
                     timeout = int(_pto)
                 _t0 = time.time()
-                akey = _ekeys.get(prov) if _ekeys else None
-                if not akey and prov not in RELAY_KEYLESS:
+                akey = _key if _key is not None else (
+                    _ekeys.get(prov) if _ekeys else None)
+                if not akey and prov not in KEYLESS_PROVIDERS:
                     return (False, 400, f"no key configured for {prov}")
+                # Multi-key rotation: shared keys only (a friend's own
+                # BYOK key is spent alone). A failed key tries the next
+                # enabled key of the SAME provider before failover
+                # moves to another provider.
+                if _key is None and prov not in _AIOAUTH_CLIENTS:
+                    _own_mk = (self._session_info() or {}).get(
+                        "userkeys") or {}
+                    if prov not in _own_mk:
+                        _cands = _enabled_keys(Handler.keys or {}, prov)
+                        if len(_cands) > 1:
+                            _last = None
+                            for _cand in _cands:
+                                _res = _attempt(prov, mdl, timeout, msgs,
+                                                _key=_cand)
+                                _note_key_result(
+                                    prov, _cand, bool(_res[0]),
+                                    0 if _res[0] else (
+                                        _res[1] if len(_res) > 1 else 502))
+                                if _res[0]:
+                                    return _res
+                                _last = _res
+                            return _last
 
                 def _meter(_pt=0, _ct=0, _reply_text=""):
                     # Every successful lane appends exactly one usage
@@ -9924,60 +9838,25 @@ class Handler(BaseHTTPRequestHandler):
                                 f"provider returned an error ({e.code})")
                     except Exception:
                         return (False, 502, "Could not reach the provider.")
-                # Base URL per provider type
-                if prov.startswith("relay_") or prov in RELAY_UPSTREAMS:
-                    base = f"http://127.0.0.1:{RELAY_PORT}/{prov}/v1"
-                elif prov == "freellmapi" or prov.startswith("custom_fl_"):
-                    # URL and key are paired BY PROVENANCE: a URL from the
-                    # caller's own vault may only be used with that same
-                    # caller's lane key. A friend-supplied URL with no
-                    # friend key for the lane falls back to the SHARED
-                    # URL+key pair — the owner's shared gateway credential
-                    # must never be sent to a user-supplied endpoint.
-                    _shared = dict(Handler.keys or {})
-                    _own = (self._session_info() or {}).get("userkeys") or {}
-                    if _own.get("freellmapi_url") and not _own.get(prov):
-                        gw_url = ((_shared.get("freellmapi_url") or "")).strip()
-                    else:
-                        gw_url = ((_ekeys or {}).get("freellmapi_url") or "").strip()
-                    if not gw_url:
-                        return (False, 400, "Set your gateway URL in setup")
-                    base = gw_url.rstrip("/")
-                elif prov.startswith("custom_relay_"):
-                    cname = prov[len("custom_relay_"):]
-                    base = f"http://127.0.0.1:{RELAY_PORT}/{cname}/v1"
-                else:
-                    return (False, 400, f"chat not supported for {prov} in local version")
-                headers = {"Content-Type": "application/json"}
-                if prov.startswith("relay_") or prov in RELAY_UPSTREAMS or prov.startswith("custom_relay_"):
-                    headers["X-Relay-Token"] = RELAY_TOKEN
-                    if akey:
-                        headers["X-Vault-Key"] = akey
-                if prov == "freellmapi" or prov.startswith("custom_fl_"):
-                    # Defense in depth: never attach a shared-vault
-                    # credential to a URL that is not the shared
-                    # configured gateway URL.
-                    _shared_url = ((dict(Handler.keys or {}).get("freellmapi_url") or "")).strip().rstrip("/")
-                    if akey and akey == dict(Handler.keys or {}).get(prov) and base != _shared_url:
-                        return (False, 403, "refusing to send a shared key to a user-supplied URL")
-                    headers["Authorization"] = f"Bearer {akey}"
-                if prov == "openrouter" or prov == "relay_openrouter":
-                    headers["X-Title"] = "NexusLocal"
+                # Direct provider call (OpenAI-compatible lanes).
+                if prov not in PROVIDER_UPSTREAMS:
+                    return (False, 400,
+                            f"chat not supported for {prov} in local version")
                 body = {
                     "model": mdl,
                     "messages": msgs if msgs else [{"role": "user", "content": ([{"type": "text", "text": message}] + ([{"type": "image_url", "image_url": {"url": image}}] if image else [])) if image else message}],
                     "max_tokens": 4096,
                 }
                 try:
-                    req = Request(f"{base}/chat/completions", data=json.dumps(body).encode(), headers=headers, method="POST")
-                    with _open_cred(req, timeout) as resp:
-                        resp_data = json.loads(_read_capped(resp))
-                        reply = resp_data["choices"][0]["message"]["content"]
-                        usage = resp_data.get("usage", {})
-                        _pt = usage.get("prompt_tokens", 0) or 0
-                        _ct = usage.get("completion_tokens", 0) or 0
-                        _meter(_pt, _ct, reply)
-                        return (True, reply)
+                    resp_data = _upstream_call(
+                        prov, "/chat/completions", body,
+                        key=akey or "", timeout=timeout)
+                    reply = resp_data["choices"][0]["message"]["content"]
+                    usage = resp_data.get("usage", {})
+                    _pt = usage.get("prompt_tokens", 0) or 0
+                    _ct = usage.get("completion_tokens", 0) or 0
+                    _meter(_pt, _ct, reply)
+                    return (True, reply)
                 except HTTPError as e:
                     if e.code == 503:
                         msg = "Provider is temporarily overloaded. Try again in a moment."
@@ -10003,14 +9882,14 @@ class Handler(BaseHTTPRequestHandler):
             if not _fb:
                 # Explicit pick: fall back across known-good providers (default models),
                 # skipping any currently marked down.
-                _pref = ["relay_openrouter", "openrouter", "groq", "relay_groq",
-                         "google", "relay_gemini", "mistral", "cohere",
-                         "nvidia", "relay_nvidia", "pollinations", "relay_pollinations"]
+                _pref = ["openrouter", "groq",
+                         "google", "mistral", "cohere",
+                         "nvidia", "pollinations"]
                 for cand in _pref:
                     if cand == provider:
                         continue
                     cm = _DEFAULT_MODELS.get(cand, "")
-                    if cm and ((_ekeys or {}).get(cand) or cand in RELAY_KEYLESS):
+                    if cm and ((_ekeys or {}).get(cand) or cand in KEYLESS_PROVIDERS):
                         _fb.append((cand, cm))
             healthy = [(p, m) for (p, m) in _fb if not _provider_down(p)]
             if _SETTINGS.get("skip_failing", True):
@@ -10108,9 +9987,9 @@ class Handler(BaseHTTPRequestHandler):
             # Pollinations never got a slot). Swap the slice's last
             # slot for a keyless lane when none is in it.
             _slice = _attempts[:_max_att]
-            if len(_slice) >= 2 and not any(p in RELAY_KEYLESS for p, _m in _slice):
+            if len(_slice) >= 2 and not any(p in KEYLESS_PROVIDERS for p, _m in _slice):
                 _floor = next(((p, m) for (p, m) in _attempts[_max_att:]
-                               if p in RELAY_KEYLESS and _lane_ok(p)), None)
+                               if p in KEYLESS_PROVIDERS and _lane_ok(p)), None)
                 if _floor is None and _lane_ok("pollinations"):
                     _floor = ("pollinations",
                               _DEFAULT_MODELS.get("pollinations", "openai"))
@@ -10120,17 +9999,12 @@ class Handler(BaseHTTPRequestHandler):
             if Handler.keys is None:
                 # Locked server: _ekeys holds ONLY the caller's own vault
                 # keys, so an attempt lane can run iff it is keyless or
-                # vault-keyed (gateway lanes also need the gateway URL,
-                # which lives in the owner's key store). If no lane can
+                # vault-keyed If no lane can
                 # run, this request genuinely requires the owner's unlock.
                 def _lane_open(p):
-                    if p in RELAY_KEYLESS:
+                    if p in KEYLESS_PROVIDERS:
                         return True
-                    if not (_ekeys or {}).get(p):
-                        return False
-                    if p == "freellmapi" or p.startswith("custom_fl_"):
-                        return bool((_ekeys or {}).get("freellmapi_url"))
-                    return True
+                    return bool((_ekeys or {}).get(p))
                 if not any(_lane_open(p) for p, _m in _attempts):
                     self._send_locked()
                     return
@@ -10385,18 +10259,18 @@ class Handler(BaseHTTPRequestHandler):
                             or _cand in ("openai", "anthropic", "codex",
                                          "claude_oauth", "gemini_cli")):
                         continue
-                    if (_ekeys or {}).get(_cand) or _cand in RELAY_KEYLESS:
+                    if (_ekeys or {}).get(_cand) or _cand in KEYLESS_PROVIDERS:
                         _team_pool.append((_cand, _cm))
                         _team_have.add(_cand)
                 _ROLE_PREFS = {
                     "planner": ("anthropic", "claude_oauth", "google",
                                 "gemini_cli", "openai", "codex"),
                     "researcher": ("google", "gemini_cli", "openrouter",
-                                   "freellmapi", "mistral"),
+                                   "mistral"),
                     "analyst": ("openai", "codex", "anthropic",
                                 "claude_oauth", "openrouter"),
                     "finisher": ("groq", "google", "gemini_cli",
-                                 "openrouter", "freellmapi",
+                                 "openrouter",
                                  "pollinations"),
                 }
                 _ROLE_SYS = {
@@ -10410,8 +10284,7 @@ class Handler(BaseHTTPRequestHandler):
                     prefs = _ROLE_PREFS[role]
 
                     def _rank(pm):
-                        base = pm[0][6:] if pm[0].startswith("relay_") else pm[0]
-                        return prefs.index(base) if base in prefs else len(prefs)
+                        return prefs.index(pm[0]) if pm[0] in prefs else len(prefs)
                     return sorted(_team_pool, key=_rank)
 
                 _thist = [{"role": h["role"], "content": h["content"]}
@@ -10608,19 +10481,23 @@ class Handler(BaseHTTPRequestHandler):
             # Live connectivity check: quick models ping for each configured provider
             import concurrent.futures
             def _ping(name):
-                try:
-                    if name.startswith("relay_"):
-                        base = f"http://127.0.0.1:{RELAY_PORT}/{name}/v1"
-                    elif name in ("pollinations", "aihorde", "kilo", "ovh"):
-                        return (name, True)  # keyless, assume up
-                    else:
-                        return (name, bool((Handler.keys or {}).get(name)))
-                    req = Request(base + "/models", headers={"User-Agent": "Mozilla/5.0", "X-Relay-Token": RELAY_TOKEN})
-                    with _open_loopback(req, 8) as r:
-                        return (name, r.status == 200)
-                except Exception:
-                    return (name, False)
-            names = [n for n in PROVIDER_NAMES if (Handler.keys or {}).get(n) or n in RELAY_KEYLESS or n.startswith("relay_")]
+                if name in KEYLESS_PROVIDERS:
+                    return (name, True)  # keyless, assume up
+                if name not in PROVIDER_UPSTREAMS:
+                    return (name, bool((Handler.keys or {}).get(name)))
+                for _cand in (_enabled_keys(Handler.keys or {}, name)
+                              or [""]):
+                    try:
+                        _upstream_call(name, "/models", key=_cand,
+                                       timeout=8)
+                        _note_key_result(name, _cand, True)
+                        return (name, True)
+                    except HTTPError as e:
+                        _note_key_result(name, _cand, False, e.code)
+                    except Exception:
+                        _note_key_result(name, _cand, False, 502)
+                return (name, False)
+            names = [n for n in PROVIDER_NAMES if (Handler.keys or {}).get(n) or n in KEYLESS_PROVIDERS]
             status = {}
             with concurrent.futures.ThreadPoolExecutor(max_workers=8) as ex:
                 for name, ok in ex.map(_ping, names):
@@ -11150,8 +11027,8 @@ class Handler(BaseHTTPRequestHandler):
                     sess["chat_unlock"] = _uid
                     _bind_chat_unlock(_uid, token)
                 SESSIONS[token] = sess
+                _migrate_multi_keys(dec_keys)
                 Handler.keys = dec_keys
-                register_custom_providers(dec_keys)
                 self.send_response(200)
                 self.send_header("Content-Type", "application/json")
                 self.send_header("Set-Cookie", f"session={token}; HttpOnly; Secure; SameSite=Lax; Path=/")
@@ -11303,8 +11180,17 @@ class Handler(BaseHTTPRequestHandler):
                     pass
             SESSIONS[token] = sess
             if master_ok:
+                # First unlock after the multi-key upgrade migrates
+                # the vault in place (direct key = Key 1, old relay
+                # key = Key 2) and persists it under the same master.
+                if _migrate_multi_keys(dec_keys):
+                    try:
+                        with _KEYS_LOCK:
+                            encrypt_keys(dec_keys, password, key_path)
+                            os.chmod(key_path, 0o600)
+                    except Exception:
+                        pass  # in-memory shape still correct
                 Handler.keys = dec_keys
-                register_custom_providers(dec_keys)
                 # Restore friend access list if a redeploy wiped access.json
                 _restore_access(password)
             self.send_response(200)
@@ -11424,8 +11310,7 @@ class Handler(BaseHTTPRequestHandler):
                     "viewpass_list", "viewpass_revoke", "2fa_status",
                     "2fa_enable", "2fa_confirm", "2fa_disable",
                     "friend_reset_2fa",
-                    "settings_set", "audit_clear", "custom_provider_save",
-                    "custom_provider_remove", "factory_reset",
+                    "settings_set", "audit_clear", "factory_reset",
                     "webhook_test", "settings_restore_preview",
                     "settings_restore_apply"):
                 self._set_json_headers(403)
@@ -12264,8 +12149,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.wfile.write(json.dumps({"ok": True, "removed": n}).encode())
                     return
             if action in ("settings_set", "audit_clear",
-                          "custom_provider_save", "custom_provider_remove",
-                          "factory_reset", "webhook_test",
+                                                    "factory_reset", "webhook_test",
                           "settings_restore_preview",
                           "settings_restore_apply"):
                 # All console mutations are master-password gated, the
@@ -12425,45 +12309,6 @@ class Handler(BaseHTTPRequestHandler):
                     self._set_json_headers()
                     self.wfile.write(json.dumps({"ok": True}).encode())
                     return
-                if action in ("custom_provider_save", "custom_provider_remove"):
-                    cname = (data.get("name") or "").strip().lower()
-                    if not _re.match(r"^[a-z0-9_]+$", cname):
-                        self._set_json_headers(400)
-                        self.wfile.write(json.dumps({"error": "provider name must be a-z, 0-9, _"}).encode())
-                        return
-                    with _KEYS_LOCK:
-                        key_path = Path(__file__).parent / "keys.enc"
-                        try:
-                            keys = decrypt_keys(key_path, master_pw)
-                        except Exception:
-                            self._set_json_headers(401)
-                            self.wfile.write(json.dumps({"error": "wrong master password"}).encode())
-                            return
-                        if action == "custom_provider_save":
-                            curl_ = (data.get("url") or "").strip()
-                            ckey = (data.get("key") or "").strip()
-                            if not (curl_.startswith("http://") or curl_.startswith("https://")) or not ckey:
-                                self._set_json_headers(400)
-                                self.wfile.write(json.dumps({"error": "base URL (http/https) and API key required"}).encode())
-                                return
-                            if not _public_base_url_ok(curl_):
-                                self._set_json_headers(400)
-                                self.wfile.write(json.dumps({"error": "base URL must be a public http(s) address"}).encode())
-                                return
-                            keys[f"custom_relay_{cname}"] = ckey
-                            keys[f"custom_relay_{cname}_url"] = curl_
-                            _audit("Providers", f"Custom provider saved: {cname}")
-                        else:
-                            keys.pop(f"custom_relay_{cname}", None)
-                            keys.pop(f"custom_relay_{cname}_url", None)
-                            _audit("Providers", f"Custom provider removed: {cname}")
-                        encrypt_keys(keys, master_pw, key_path)
-                        os.chmod(key_path, 0o600)
-                        Handler.keys = keys
-                        register_custom_providers(keys)
-                    self._set_json_headers()
-                    self.wfile.write(json.dumps({"ok": True}).encode())
-                    return
                 if action == "factory_reset":
                     if (data.get("confirm") or "") != "RESET":
                         self._set_json_headers(400)
@@ -12508,6 +12353,8 @@ class Handler(BaseHTTPRequestHandler):
                             _v1usage = V1KEY_PATH.with_name("v1usage.json")
                             if _v1usage.exists():
                                 _v1usage.unlink()
+                            if KEYTOGGLES_PATH.exists():
+                                KEYTOGGLES_PATH.unlink()
                         except Exception:
                             pass
                         with _V1KEYS_LOCK:
@@ -12946,6 +12793,8 @@ class Handler(BaseHTTPRequestHandler):
                     _v1usage = V1KEY_PATH.with_name("v1usage.json")
                     if _v1usage.exists():
                         _v1usage.unlink()
+                    if KEYTOGGLES_PATH.exists():
+                        KEYTOGGLES_PATH.unlink()
                 except Exception:
                     pass
                 with _V1KEYS_LOCK:
@@ -13463,7 +13312,7 @@ class Handler(BaseHTTPRequestHandler):
                     _status({"ok": bool(ok), "account": acct, "detail": detail})
                     return
                 if info.get("admin"):
-                    _err(403, "the owner's provider keys live in Update Keys — this page connects personal accounts")
+                    _err(403, "the owner manages shared keys with the Keys button on this page")
                     return
                 flabel = info.get("label", "")
                 if not _LABEL_RE.match(flabel):
@@ -13961,18 +13810,6 @@ class Handler(BaseHTTPRequestHandler):
                         self._set_json_headers(400)
                         self.wfile.write(json.dumps({"error": "a key value is too long (512 characters max)"}).encode())
                         return
-                # SSRF guard (A5): provider/gateway base URLs are
-                # fetched server-side with the vault key attached, so a
-                # stored URL must resolve to public addresses only.
-                for k, v in keys_in.items():
-                    if isinstance(v, str) and v.strip() and (
-                            k == "freellmapi_url"
-                            or (k.startswith("custom_relay_")
-                                and k.endswith("_url"))) \
-                            and not _public_base_url_ok(v):
-                        self._set_json_headers(400)
-                        self.wfile.write(json.dumps({"error": "provider URL must be a public http(s) address"}).encode())
-                        return
                 # Load existing vault STRICTLY: an existing vault that
                 # fails to decrypt must refuse the save outright — a
                 # lenient empty load would let the merge overwrite it.
@@ -14052,8 +13889,6 @@ def main():
         print("keys.enc not found – open http://127.0.0.1:8080/setup in your browser to configure keys.")
     # Don't decrypt keys at startup – login handled via API
     Handler.keys = None
-    # Start the integrated relay for the 5 outside providers
-    start_relay()
     host = os.environ.get("HOST", "127.0.0.1")
     port = int(os.environ.get("PORT", "8080"))
     addr = (host, port)

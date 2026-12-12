@@ -39,3 +39,7 @@ app/access_diverged.json
 # Profile 2026-11-10: uploaded avatars are per-user runtime files
 # (like access.json), never tracked and never friend-blob synced.
 app/avatars/
+
+# Multi-key toggle state: local-only runtime file (key hashes
+# only, never mirrored — like v1usage.json)
+app/keytoggles.json

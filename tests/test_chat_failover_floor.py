@@ -1,7 +1,7 @@
 """Failover floor + live defaults (2026-10-15, owner screenshot):
 an Auto (quality) request burned all 4 attempts — the OpenRouter
 default model had been retired upstream (apodex -> 'Model not
-found' on both OpenRouter lanes), Mistral was rate-limited, and
+found'), Mistral was rate-limited, and
 the Gemini default (gemini-3.8-flash) hung to the timeout — and
 never reached a keyless lane. Fixes pinned here:
 
@@ -36,8 +36,7 @@ MASTER = "floor-master-123"
 FRIEND_PW = "museai-pass-123"
 RESTORE = "floor-restore"
 FAKE_KEYS = {name: "sk-fake" for name in (
-    "groq", "openrouter", "mistral", "google", "cohere",
-    "relay_openrouter", "relay_gemini", "relay_groq", "nvidia")}
+    "groq", "openrouter", "mistral", "google", "cohere", "nvidia")}
 
 
 def _hash_pw(pw):
@@ -161,12 +160,12 @@ class FailoverFloor(unittest.TestCase):
         tr = j.get("trace") or []
         self.assertGreaterEqual(len(tr), 2, str(j)[:300])
         # Quality order leads, with the LIVE default models.
-        self.assertEqual(tr[0]["p"], "relay_openrouter")
+        self.assertEqual(tr[0]["p"], "openrouter")
         self.assertEqual(tr[0]["m"], "nvidia/nemotron-3-ultra-550b-a55b:free")
         for step in tr:
             self.assertNotIn("apodex", step.get("m") or "")
             self.assertNotIn("gemini-3.8", step.get("m") or "")
-            if step["p"] in ("google", "relay_gemini"):
+            if step["p"] == "google":
                 self.assertEqual(step["m"], "gemini-3.5-flash-lite")
         # Every keyed lane holds a fake key, so the first three
         # attempts fail; the 4th slot must be the keyless floor.
