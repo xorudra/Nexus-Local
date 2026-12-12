@@ -804,16 +804,17 @@ var panelId = null;
 function closePanel(){ scrim.classList.remove('show'); panelId = null; }
 scrim.addEventListener('click', function(e){ if (e.target === scrim) closePanel(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ closePanel(); document.getElementById('addScrim').classList.remove('show'); } });
-function pwBlock(idp){ return '<label for="' + idp + '">Your Nexus password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="Encrypts this in your personal vault"><div class="hint">Used only to encrypt/decrypt your vault — never stored.</div>'; }
+function pwBlock(idp, master){ if (master) return '<label for="' + idp + '">Your master password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="One password for sign-in and shared keys"><div class="hint">Covers your sign-in vault and shared key changes below — never stored.</div>';
+  return '<label for="' + idp + '">Your Nexus password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="Encrypts this in your personal vault"><div class="hint">Used only to encrypt/decrypt your vault — never stored.</div>'; }
 function resultLine(html, cls){ return '<div class="result ' + (cls || '') + '" id="pResult">' + (html || '') + '</div>'; }
 function setResult(html, cls){ var r = document.getElementById('pResult'); if (r){ r.className = 'result ' + (cls || ''); r.innerHTML = html; } }
-function adminKeyForm(d, a){
+function adminKeyForm(d, a, sharedPw){
   return '<div id="mkList"><p>Loading keys\u2026</p></div>' +
     '<label for="pf-shared-key">Add another key</label>' +
     '<input type="password" id="pf-shared-key" autocomplete="off" placeholder="Paste a new key for this AI">' +
-    '<div class="hint">' + esc(d.help || '') + ' Nexus rotates keys automatically when one hits its limit. Toggle is instant. Add and remove need your master password below.</div>' +
-    '<label for="pf-master">Confirm master password</label>' +
-    '<input type="password" id="pf-master" autocomplete="current-password">' +
+    '<div class="hint">' + esc(d.help || '') + ' Nexus rotates keys automatically when one hits its limit. Toggle is instant. Add and remove need your master password ' + (sharedPw ? 'above.' : 'below.') + '</div>' +
+    (sharedPw ? '' : '<label for="pf-master">Confirm master password</label>' +
+    '<input type="password" id="pf-master" autocomplete="current-password">') +
     '<div class="row"><button class="btnw" id="mkAdd" type="button">Add key</button></div>';
 }
 function mkRender(d, list){
@@ -839,7 +840,7 @@ function mkRender(d, list){
 }
 function mkAction(d, body){
   body.provider = d.id;
-  body.password = (document.getElementById('pf-master') || {}).value || '';
+  body.password = (document.getElementById('pf-master') || document.getElementById('pPw') || {}).value || '';
   fetch('/api/multikeys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
     .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }); })
     .then(function(r){
@@ -879,22 +880,22 @@ function openPanel(id, focus){
       var RISK = '<div class="risk"><b>Read before you sign in:</b> this connection uses the same access as ' + esc(d.toolname) + ', the provider\u2019s own tool. Their terms reserve that access for their own tools, so connecting it to Nexus can put your ' + esc(d.signname) + ' at risk of limits or suspension. The officially supported route for apps is an API key. If a sign-in stops working, the provider may have expired it \u2014 just sign in again.</div>';
       if (a.oauth){
         h += '<p>Signed in' + (a.oauth_account ? ' as <b>' + esc(a.oauth_account) + '</b>' : '') + ' with your ' + esc(d.signname) + '. In chat, pick the <b>Sign-in</b> lane for this provider to run on your subscription. The token is encrypted in your vault.</p>' +
-          pwBlock('pPw') + '<div class="row"><button class="btng danger" id="pOauthDisc">Disconnect sign-in</button></div>';
+          pwBlock('pPw', state.admin) + '<div class="row"><button class="btng danger" id="pOauthDisc">Disconnect sign-in</button></div>';
       } else {
         h += RISK +
           '<div class="row"><a class="btnw" href="/api/integrations/aioauth/' + d.signin + '/start" target="_blank" rel="noopener">Sign in with ' + esc(d.signbtn) + '</a></div>' +
           '<label for="pf-code">Code from ' + esc(d.toolname) + '</label><textarea id="pf-code" rows="2" placeholder="Paste the code or the full address here"></textarea><div class="hint">' + esc(d.signhelp) + '</div>' +
-          pwBlock('pPw') + '<div class="row"><button class="btnw" id="pOauthDone">Complete sign-in</button></div>';
+          pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pOauthDone">Complete sign-in</button></div>';
       }
       if (state.admin){
-        h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this provider:</p>' + adminKeyForm(d, a) + resultLine();
+        h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this provider:</p>' + adminKeyForm(d, a, 'pPw') + resultLine();
       } else {
         h += '<p style="margin-top:0.875rem"><b>Or use an API key instead</b> \u2014 the route the providers officially support for apps:</p>';
         if (a.own) h += '<p>Connected with <b>your key</b> \u2014 your chats prefer it over the Nexus shared key' + (a.shared ? ', which stays as a fallback' : '') + '. The key itself is never shown again; paste a new one to replace it.</p>';
         else if (a.shared) h += '<p>Nexus has a shared key for this provider, so it already works in your chats. Connect your own key to run on your own account instead.</p>';
         else h += '<p>Paste your own API key and your chats can run on this provider with your account.</p>';
         h += '<label for="pf-key">API key</label><input id="pf-key" autocomplete="off" placeholder="' + (a.own ? '\u2022\u2022\u2022\u2022 saved \u2014 paste to replace' : 'Paste your key') + '"><div class="hint">' + esc(d.help || '') + '</div>';
-        h += pwBlock('pPw2') + '<div class="row"><button class="btnw" id="pAiSave">' + (a.own ? 'Replace key' : 'Connect') + '</button>' +
+        h += '<div class="hint">Uses your Nexus password above \u2014 one password for sign-in and your API key.</div><div class="row"><button class="btnw" id="pAiSave">' + (a.own ? 'Replace key' : 'Connect') + '</button>' +
           ((a.own || a.shared) ? '<button class="btng" id="pAiTest">Test connection</button>' : '') +
           (a.own ? '<button class="btng danger" id="pAiDisc">Disconnect</button>' : '') + '</div>' + resultLine();
       }
