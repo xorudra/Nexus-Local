@@ -721,7 +721,7 @@ function renderCards(){
   }).join('');
   applyFilter();
 }
-function updateStatuses(){ renderCards(); renderAiCards(); document.getElementById('unlockBar').style.display = state.unlocked ? 'none' : 'flex'; }
+function updateStatuses(){ renderCards(); renderAiCards(); document.getElementById('unlockBar').style.display = (state.unlocked || state.admin) ? 'none' : 'flex'; }
 function applyState(j){
   if (!j) return;
   state.unlocked = !!j.unlocked;
@@ -875,7 +875,8 @@ function openPanel(id, focus){
         (a.own ? '<button class="btng danger" id="pAiDisc">Disconnect</button>' : '') + '</div>' + resultLine();
     }
   } else if (!state.unlocked){
-    h += '<p>Your integrations vault is locked. Unlock it to manage this connection.</p>' + pwBlock('pPw') +
+    if (state.admin) h += '<p>Sign in again to manage this connection.</p>';
+    else h += '<p>Your integrations vault is locked. Unlock it to manage this connection.</p>' + pwBlock('pPw') +
       '<div class="row"><button class="btnw" id="pUnlock">Unlock vault</button></div>' + resultLine();
   } else if (d.kind === 'apikey'){
     if (s.connected){
@@ -884,7 +885,7 @@ function openPanel(id, focus){
     d.fields.forEach(function(f){
       h += '<label for="pf-' + f[0] + '">' + esc(f[1]) + '</label><input id="pf-' + f[0] + '" autocomplete="off" placeholder="' + (s.connected ? '\u2022\u2022\u2022\u2022 saved \u2014 paste to replace' : 'Paste here') + '"><div class="hint">' + esc(f[2]) + '</div>';
     });
-    h += pwBlock('pPw') + '<div class="row"><button class="btnw" id="pSave">Save key</button>' +
+    h += pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pSave">Save key</button>' +
       (s.connected ? '<button class="btng" id="pTest">Test connection</button><button class="btng danger" id="pDisc">Disconnect</button>' : '') +
       '</div>' + resultLine();
     if (focus === 'disconnect' && s.connected) h += '';
@@ -924,8 +925,8 @@ function openPanel(id, focus){
           '<div class="row"><button class="btnw" id="pMeet">Create Zoom meeting</button></div>';
       }
       h += '<div class="row"><button class="btng" id="pTest">Test connection</button><button class="btng danger" id="pDisc">Disconnect</button></div>';
-      if (!entry.saved) h += pwBlock('pPw') + '<div class="row"><button class="btnw" id="pSaveOauth">Save connection to my vault</button></div>';
-      else h += pwBlock('pPw');
+      if (!entry.saved) h += pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pSaveOauth">Save connection to my vault</button></div>';
+      else h += pwBlock('pPw', state.admin);
       h += resultLine();
     }
   }

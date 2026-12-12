@@ -68,6 +68,11 @@ class IntegrationsConnect(unittest.TestCase):
         (cls.tmp / "chats").mkdir(exist_ok=True)
         (cls.tmp / "userkeys").mkdir(exist_ok=True)
         (cls.tmp / "userintegrations").mkdir(exist_ok=True)
+        # Owner integrations vault with one connected tool: admin
+        # login must unlock it without a second password prompt.
+        encrypt_keys({"linear": {"api_key": "lin_owner_fake",
+                                 "_account": "Owner"}},
+                     MASTER, cls.tmp / "userintegrations" / "_owner.enc")
         cls.port = _free_port()
         env = dict(os.environ)
         env.pop("NEXUS_INTG_GOOGLE_ID", None)
@@ -238,6 +243,15 @@ class IntegrationsConnect(unittest.TestCase):
                                     "password": FRIEND_PW})
         self.assertEqual(st, 400)
         self.assertIn("atlassian", j["error"])
+
+    def test_10_admin_login_unlocks_integrations_no_second_prompt(self):
+        sess = self._login(MASTER)
+        st, j = self._intg(sess, {"action": "status"})
+        self.assertEqual(st, 200)
+        self.assertTrue(j["admin"])
+        self.assertTrue(j["unlocked"])
+        self.assertTrue(j["services"]["linear"]["connected"])
+        self.assertEqual(j["services"]["linear"]["account"], "Owner")
 
 
 if __name__ == "__main__":
