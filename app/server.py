@@ -2477,6 +2477,35 @@ def _save_intg(label, data, password):
     os.chmod(p, 0o600)
 
 
+# Owner integrations vault, decrypted in memory (2026-12-12, Rudra:
+# "Remove additional nexus password here"). Friend login already
+# rides the decrypted vault in the session; admin login decrypted
+# keys.enc but never loaded _owner.enc, so the Integrations page
+# asked for the master password a second time. The decrypted owner
+# vault now rides memory exactly like Handler.keys (the shared
+# provider vault) — set only after a proven master password at
+# login/unlock/save, never persisted decrypted, cleared on restart.
+_OWNER_INTEG = None
+
+
+def _load_owner_intg(password):
+    """Decrypt the owner integrations vault with a just-proven master
+    password. Missing file -> {} (unlocked, nothing connected yet).
+    Existing-but-undecryptable -> None (page keeps its unlock prompt
+    as the fallback; nothing is overwritten)."""
+    if not _intg_path("_owner").exists():
+        return {}
+    d = _load_intg("_owner", password)
+    return d if isinstance(d, dict) else None
+
+
+def _set_owner_integ(store):
+    global _OWNER_INTEG
+    if isinstance(store, dict):
+        _OWNER_INTEG = store
+    return store
+
+
 _PW_FAILS = {}
 
 
@@ -11019,6 +11048,8 @@ class Handler(BaseHTTPRequestHandler):
                 _login_attempts.pop(ip, None)
                 token = secrets.token_hex(32)
                 sess = {"ts": time.time(), "label": "Rudra", "admin": True}
+                if isinstance(pend.get("integrations"), dict):
+                    sess["integrations"] = _set_owner_integ(pend["integrations"])
                 sess.update(_session_meta(self.headers, self.client_address[0]))
                 # Chat authorization travels as the opaque unlock handle
                 # minted at the password step — never the password itself.
@@ -11107,7 +11138,8 @@ class Handler(BaseHTTPRequestHandler):
                 # password is in scope; only its opaque handle is kept in
                 # the pending record (the DEK stays in _CHAT_UNLOCKS).
                 _uid = _create_admin_chat_unlock(password)
-                _PENDING_2FA[tmp] = {"ts": time.time(), "keys": dec_keys, "chat_unlock": _uid}
+                _PENDING_2FA[tmp] = {"ts": time.time(), "keys": dec_keys, "chat_unlock": _uid,
+                                     "integrations": _load_owner_intg(password)}
                 for k in [k for k, v in _PENDING_2FA.items() if time.time() - v["ts"] > 300]:
                     _drop_chat_unlock(_PENDING_2FA[k].get("chat_unlock"))
                     del _PENDING_2FA[k]
@@ -11156,6 +11188,12 @@ class Handler(BaseHTTPRequestHandler):
             sess = {"ts": time.time(), "label": label, "admin": is_admin}
             sess.update(_session_meta(self.headers, self.client_address[0]))
             if is_admin:
+                # Owner integrations vault rides the session (and
+                # memory, like Handler.keys) so Integrations never
+                # asks for the master password a second time.
+                _oiv = _load_owner_intg(password)
+                if isinstance(_oiv, dict):
+                    sess["integrations"] = _set_owner_integ(_oiv)
                 # Same wrapped-DEK chat unlock as the 2FA path: the master
                 # password itself is never stored in an admin session.
                 _uid = _create_admin_chat_unlock(password)
@@ -13217,6 +13255,11 @@ class Handler(BaseHTTPRequestHandler):
             store = info.get("integrations")
             if not isinstance(store, dict):
                 store = None
+            if store is None and info.get("admin") \
+                    and isinstance(_OWNER_INTEG, dict):
+                # Signed-in admin: vault already unlocked in memory
+                # at login — never prompt for the password again.
+                store = info["integrations"] = _OWNER_INTEG
 
             def _pub():
                 st_ = store or {}
@@ -13261,6 +13304,9 @@ class Handler(BaseHTTPRequestHandler):
                 return out
 
             def _status(extra=None):
+                if info.get("admin") and isinstance(
+                        info.get("integrations"), dict):
+                    _set_owner_integ(info["integrations"])
                 body = {"unlocked": store is not None, "services": _pub(),
                         "ai": _ai_state(),
                         "google_configured": bool(_intg_creds("google")),
