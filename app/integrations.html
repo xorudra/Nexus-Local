@@ -383,7 +383,6 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
     <a class="nx-item" href="/integrations" data-page="integrations" title="Integrations"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 2.5v5M15 2.5v5M6.5 7.5h11V12a5.5 5.5 0 0 1-11 0V7.5Z"/><path d="M12 17.5V22"/></svg><span>Integrations</span></a>
     <a class="nx-item" href="/profile" data-page="profile" title="Profile"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4.5 20.5a7.5 7.5 0 0 1 15 0"/></svg><span>Profile</span></a>
     <a class="nx-item" href="/mykeys" data-page="mykeys" id="nav-mykeys" style="display:none" title="My Keys"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="8" cy="15.5" r="4.5"/><path d="M11.2 12.3 20 3.5M16.5 7l3 3"/></svg><span>My Keys</span></a>
-    <a class="nx-item" href="/updatekeys" data-page="settings" id="nav-keys" style="display:none" title="Update Keys"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="4" y="10.5" width="16" height="9.5" rx="2"/><path d="M8 10.5V7a4 4 0 0 1 8 0v3.5"/></svg><span>Update Keys</span></a>
     <div class="nexus-glabel" id="nav-admin-label" style="display:none">Admin</div>
     <a class="nx-item" href="/admin" data-page="admin" id="nav-admin" style="display:none" title="Admin"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M12 3.5 5 6v5c0 4.6 3 7.7 7 9.5 4-1.8 7-4.9 7-9.5V6l-7-2.5Z"/><path d="m9.3 12 2 2 3.6-3.8"/></svg><span>Admin</span></a>
     <a class="nx-item" href="/api-access" data-page="api-access" id="nav-api" style="display:none" title="API Access"><svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="m8 8-4.5 4L8 16M16 8l4.5 4L16 16"/></svg><span>API Access</span></a>
@@ -580,12 +579,11 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
   document.querySelectorAll('.nexus-sidebar a[data-page]').forEach(function(a){
     if((p==='/'&&a.dataset.page==='dashboard')||p==='/'+a.dataset.page){a.classList.add('active');a.setAttribute('aria-current','page');}
   });
-  // Role-gated items (same behaviour as before): admins see Update
-  // Keys / Admin / API Access; friends see My Keys + API Access instead.
+  // Role-gated items (same behaviour as before): admins see Admin / API Access; friends see My Keys + API Access instead.
   fetch('/api/access',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:'list'})})
   .then(function(r){
     if(r.ok){
-      ['nav-admin','nav-api','nav-keys','nav-admin-label'].forEach(function(id){
+      ['nav-admin','nav-api','nav-admin-label'].forEach(function(id){
         var el=document.getElementById(id); if(el) el.style.display='';
       });
     } else {
@@ -665,9 +663,7 @@ var AI_SERVICES = [
  {id:'nvidia', kind:'ai', name:'NVIDIA', mono:'Nv', site:'https://build.nvidia.com', desc:'NVIDIA-hosted open models with your own key.', search:'nvidia nim nemotron', help:'At build.nvidia.com \u2192 your account \u2192 API keys.'},
  {id:'huggingface', kind:'ai', name:'Hugging Face', mono:'HF', site:'https://huggingface.co/settings/tokens', desc:'Open models through the Hugging Face router with your own token.', search:'hugging face hf router token', help:'At huggingface.co \u2192 Settings \u2192 Access tokens.'},
  {id:'zhipu', kind:'ai', name:'Zhipu (GLM)', mono:'Zh', site:'https://open.bigmodel.cn', desc:'GLM models with your own Zhipu key.', search:'zhipu glm bigmodel', help:'At open.bigmodel.cn \u2192 API keys.'},
- {id:'cloudflare', kind:'ai', name:'Cloudflare', mono:'Cf', site:'https://dash.cloudflare.com', desc:'Workers AI models with your own Cloudflare API token.', search:'cloudflare workers ai token', help:'At dash.cloudflare.com \u2192 My Profile \u2192 API tokens (Workers AI read/edit).'},
- {id:'freellmapi', kind:'link', name:'FreeLLMAPI Gateway', mono:'FL', site:'/setup', desc:'Your own FreeLLMAPI gateway \u2014 one endpoint over many free providers. It connects from Setup, not here.', search:'freellmapi gateway unified', help:''},
- {id:'pollinations', kind:'ai', name:'Pollinations', mono:'Po', site:'https://pollinations.ai', desc:'Keyless open models \u2014 works out of the box, nothing to connect.', search:'pollinations keyless free', help:''},
+ {id:'cloudflare', kind:'ai', name:'Cloudflare', mono:'Cf', site:'https://dash.cloudflare.com', desc:'Workers AI models with your own Cloudflare API token.', search:'cloudflare workers ai token', help:'At dash.cloudflare.com \u2192 My Profile \u2192 API tokens (Workers AI read/edit).'}, {id:'pollinations', kind:'ai', name:'Pollinations', mono:'Po', site:'https://pollinations.ai', desc:'Keyless open models \u2014 works out of the box, nothing to connect.', search:'pollinations keyless free', help:''},
  {id:'kilo', kind:'ai', name:'Kilo', mono:'Ki', site:'https://kilo.ai', desc:'Keyless free lane \u2014 works out of the box, nothing to connect.', search:'kilo keyless free', help:''},
  {id:'ovh', kind:'ai', name:'OVH AI Endpoints', mono:'Ov', site:'https://www.ovhcloud.com', desc:'Keyless open-model endpoints \u2014 works out of the box, nothing to connect.', search:'ovh ai endpoints keyless', help:''},
  {id:'aihorde', kind:'ai', name:'AI Horde', mono:'Ho', site:'https://aihorde.net', desc:'Community-powered generation \u2014 keyless, works out of the box.', search:'ai horde keyless community', help:''}
@@ -716,12 +712,15 @@ function renderAiCards(){
       '<div class="menu" id="menu-' + d.id + '">' +
         '<a href="' + d.site + '"' + (d.site.charAt(0) === '/' ? '' : ' target="_blank" rel="noopener"') + '>Open ' + esc(d.name) + ' \u2197</a>' +
         '<button data-manage="' + d.id + '">Manage connection</button>' +
+        (state.admin && d.kind === 'ai' ? '<button data-keys="' + d.id + '">Keys</button>' : '') +
         '<button data-disc="' + d.id + '"' + (a.own ? '' : ' disabled') + '>Disconnect</button>' +
       '</div>' +
       '<h3>' + esc(d.name) + '</h3><p class="desc">' + esc(d.desc) + '</p>' +
       '<div class="stat ' + st.cls + '"><span class="dot"></span><span>' + esc(st.text) + '</span></div>' +
       '<div class="foot"><button class="gbtn" data-manage="' + d.id + '" aria-label="Connection settings">' + GEAR + '</button>' +
-      '<button class="dbtn" data-manage="' + d.id + '">Details</button></div></article>';
+      '<button class="dbtn" data-manage="' + d.id + '">Details</button>' +
+      (state.admin && d.kind === 'ai' ? '<button class="dbtn" data-keys="' + d.id + '">Keys</button>' : '') +
+      '</div></article>';
   }).join('');
   applyFilter();
 }
@@ -781,13 +780,15 @@ document.addEventListener('click', function(e){
   });
 });
 function gridClick(e){
-  var t = e.target.closest('[data-menu],[data-manage],[data-disc]');
+  var t = e.target.closest('[data-menu],[data-manage],[data-disc],[data-keys]');
   if (!t) return;
   if (t.hasAttribute('data-menu')){
     var m = document.getElementById('menu-' + t.getAttribute('data-menu'));
     var was = m.classList.contains('show');
     document.querySelectorAll('.menu.show').forEach(function(x){ x.classList.remove('show'); });
     if (!was) m.classList.add('show');
+  } else if (t.hasAttribute('data-keys')){
+    openPanel(t.getAttribute('data-keys'), 'keys');
   } else if (t.hasAttribute('data-manage')){
     openPanel(t.getAttribute('data-manage'));
   } else if (t.hasAttribute('data-disc')){
@@ -806,6 +807,59 @@ document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ close
 function pwBlock(idp){ return '<label for="' + idp + '">Your Nexus password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="Encrypts this in your personal vault"><div class="hint">Used only to encrypt/decrypt your vault — never stored.</div>'; }
 function resultLine(html, cls){ return '<div class="result ' + (cls || '') + '" id="pResult">' + (html || '') + '</div>'; }
 function setResult(html, cls){ var r = document.getElementById('pResult'); if (r){ r.className = 'result ' + (cls || ''); r.innerHTML = html; } }
+function adminKeyForm(d, a){
+  return '<div id="mkList"><p>Loading keys\u2026</p></div>' +
+    '<label for="pf-shared-key">Add another key</label>' +
+    '<input type="password" id="pf-shared-key" autocomplete="off" placeholder="Paste a new key for this AI">' +
+    '<div class="hint">' + esc(d.help || '') + ' Nexus rotates keys automatically when one hits its limit. Toggle is instant. Add and remove need your master password below.</div>' +
+    '<label for="pf-master">Confirm master password</label>' +
+    '<input type="password" id="pf-master" autocomplete="current-password">' +
+    '<div class="row"><button class="btnw" id="mkAdd" type="button">Add key</button></div>';
+}
+function mkRender(d, list){
+  var el = document.getElementById('mkList'); if (!el) return;
+  if (!list.length){ el.innerHTML = '<p>No keys yet for this AI. Add the first one below.</p>'; return; }
+  el.innerHTML = list.map(function(k, i){
+    var ok = k.status === 'working' && k.enabled;
+    return '<div style="display:grid;grid-template-columns:7px 42px 54px minmax(0,1fr) 44px auto;align-items:center;gap:0.5rem;padding:0.625rem 0;border-bottom:1px solid rgba(255,255,255,.08)">' +
+      '<span style="width:7px;height:7px;border-radius:50%;background:' + (ok ? '#4ade80' : '#fbbf24') + ';flex:none"></span>' +
+      '<b style="color:#fff;font-size:0.875rem;white-space:nowrap">' + esc(k.label) + '</b>' +
+      '<code style="color:#9a9aa2;font-size:0.8125rem">' + esc(k.masked) + '</code>' +
+      '<span style="color:' + (ok ? '#b9f5cd' : '#fde68a') + ';font-size:0.6875rem;white-space:nowrap">' + esc(k.enabled ? k.status : 'off') + '</span>' +
+      '<button role="switch" aria-checked="' + (k.enabled ? 'true' : 'false') + '" aria-label="Enable ' + esc(k.label) + '" data-mk-toggle="' + i + '" style="width:44px;height:24px;border-radius:999px;border:1px solid rgba(255,255,255,.25);background:' + (k.enabled ? '#f5f5f5' : 'rgba(255,255,255,.08)') + ';position:relative;cursor:pointer;flex:none;padding:0">' +
+      '<span style="position:absolute;top:2px;left:' + (k.enabled ? '22px' : '2px') + ';width:18px;height:18px;border-radius:50%;background:' + (k.enabled ? '#0a0a0b' : '#8e8e8e') + '"></span></button>' +
+      '<button class="btng" style="padding:0.375rem 0.625rem" data-mk-remove="' + i + '">Remove</button></div>';
+  }).join('');
+  el.querySelectorAll('[data-mk-toggle]').forEach(function(b){
+    b.addEventListener('click', function(){ mkAction(d, {action:'toggle', index:+b.getAttribute('data-mk-toggle')}); });
+  });
+  el.querySelectorAll('[data-mk-remove]').forEach(function(b){
+    b.addEventListener('click', function(){ mkAction(d, {action:'remove', index:+b.getAttribute('data-mk-remove')}); });
+  });
+}
+function mkAction(d, body){
+  body.provider = d.id;
+  body.password = (document.getElementById('pf-master') || {}).value || '';
+  fetch('/api/multikeys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body)})
+    .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }); })
+    .then(function(r){
+      if (r.status !== 200){ setResult(esc(r.j.error || 'Failed.'), 'err'); return; }
+      mkRender(d, r.j.keys || []);
+      var inp = document.getElementById('pf-shared-key'); if (inp) inp.value = '';
+      setResult('Saved.', 'ok');
+    })
+    .catch(function(){ setResult('Could not reach Nexus.', 'err'); });
+}
+function mkLoad(d){
+  fetch('/api/multikeys', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({action:'list', provider:d.id})})
+    .then(function(r){ return r.json(); })
+    .then(function(j){ mkRender(d, j.keys || []); })
+    .catch(function(){ var el = document.getElementById('mkList'); if (el) el.innerHTML = '<p>Could not load keys.</p>'; });
+  var add = document.getElementById('mkAdd');
+  if (add) add.addEventListener('click', function(){
+    mkAction(d, {action:'add', key: document.getElementById('pf-shared-key').value});
+  });
+}
 function openPanel(id, focus){
   var d = def(id); if (!d) return;
   panelId = id;
@@ -816,12 +870,11 @@ function openPanel(id, focus){
   if (d.kind === 'none'){
     h += '<p><b style="color:#fde68a">Honest status:</b> Loom doesn\u2019t offer a public API for connecting a workspace on standard plans, so there is nothing real for Nexus to connect to yet. The moment Loom opens one, this card gets a working connect flow like the others.</p>' +
       '<div class="row"><a class="btng" href="' + d.site + '" target="_blank" rel="noopener">Open Loom \u2197</a></div>';
-  } else if (d.kind === 'ai' || d.kind === 'link'){
+  } else if (d.kind === 'ai'){
     var a = state.ai[d.id] || {};
-    if (d.kind === 'link'){
-      h += '<p>This gateway is part of Nexus\u2019s plumbing: it connects from the Setup page, where its URL and unified key live.</p><div class="row"><a class="btnw" href="/setup">Open Setup</a></div>';
-    } else if (a.keyless){
+    if (a.keyless){
       h += '<p>This lane needs no key and no account \u2014 it already works in your chats, including while the shared vault is locked.</p><div class="row"><a class="btng" href="/console">Open Console</a></div>';
+      if (state.admin) h += '<p style="margin-top:0.875rem"><b>Optional:</b> shared keys for this provider.</p>' + adminKeyForm(d, a) + resultLine();
     } else if (d.signin){
       var RISK = '<div class="risk"><b>Read before you sign in:</b> this connection uses the same access as ' + esc(d.toolname) + ', the provider\u2019s own tool. Their terms reserve that access for their own tools, so connecting it to Nexus can put your ' + esc(d.signname) + ' at risk of limits or suspension. The officially supported route for apps is an API key. If a sign-in stops working, the provider may have expired it \u2014 just sign in again.</div>';
       if (a.oauth){
@@ -834,7 +887,7 @@ function openPanel(id, focus){
           pwBlock('pPw') + '<div class="row"><button class="btnw" id="pOauthDone">Complete sign-in</button></div>';
       }
       if (state.admin){
-        h += '<p style="margin-top:0.875rem">Owner API keys are managed in Update Keys \u2014 this page connects personal accounts.</p><div class="row"><a class="btng" href="/admin">Open Admin console</a></div>' + resultLine();
+        h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this provider:</p>' + adminKeyForm(d, a) + resultLine();
       } else {
         h += '<p style="margin-top:0.875rem"><b>Or use an API key instead</b> \u2014 the route the providers officially support for apps:</p>';
         if (a.own) h += '<p>Connected with <b>your key</b> \u2014 your chats prefer it over the Nexus shared key' + (a.shared ? ', which stays as a fallback' : '') + '. The key itself is never shown again; paste a new one to replace it.</p>';
@@ -846,7 +899,7 @@ function openPanel(id, focus){
           (a.own ? '<button class="btng danger" id="pAiDisc">Disconnect</button>' : '') + '</div>' + resultLine();
       }
     } else if (state.admin){
-      h += '<p>' + (a.shared ? 'A Nexus shared key is configured, so this provider is available to everyone.' : 'No Nexus shared key is configured for this provider.') + ' Owner keys are managed in Update Keys \u2014 this page connects personal accounts.</p><div class="row"><a class="btnw" href="/admin">Open Admin console</a></div>' + resultLine();
+      h += '<p>' + (a.shared ? 'A Nexus shared key is configured, so this provider is available to everyone.' : 'No Nexus shared key is configured for this provider.') + '</p>' + adminKeyForm(d, a) + resultLine();
     } else {
       if (a.own) h += '<p>Connected with <b>your key</b> \u2014 your chats prefer it over the Nexus shared key' + (a.shared ? ', which stays as a fallback' : '') + '. The key itself is never shown again; paste a new one to replace it.</p>';
       else if (a.shared) h += '<p>Nexus has a shared key for this provider, so it already works in your chats. Connect your own key to run on your own account instead.</p>';
@@ -914,6 +967,11 @@ function openPanel(id, focus){
   sheet.innerHTML = h;
   scrim.classList.add('show');
   wirePanel(d, focus);
+  if (state.admin && document.getElementById('mkList')) mkLoad(d);
+  if (focus === 'updatekey'){
+    var kf = document.getElementById('pf-shared-key');
+    if (kf){ kf.scrollIntoView({block:'center'}); kf.focus(); }
+  }
 }
 function wirePanel(d, focus){
   var close = document.getElementById('pClose');

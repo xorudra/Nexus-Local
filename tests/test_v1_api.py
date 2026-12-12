@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Tests for the external /v1 API surface (owner order 2026-10-09):
 Nexus supplies DSRclone's AI service through an OpenAI-compatible,
-service-key-gated endpoint riding the integrated relay lanes.
+service-key-gated endpoint riding the provider lanes.
 
 Run:  python3 -m unittest discover -s tests -v
 """
@@ -41,12 +41,12 @@ class V1RouteTests(unittest.TestCase):
         self.assertEqual(server._v1_route(None), list(server._V1_LANES))
 
     def test_lane_prefixed_model(self):
-        self.assertEqual(server._v1_route("relay_groq/openai/gpt-oss-20b"),
-                         [("relay_groq", "openai/gpt-oss-20b")])
+        self.assertEqual(server._v1_route("groq/openai/gpt-oss-20b"),
+                         [("groq", "openai/gpt-oss-20b")])
 
     def test_known_default_model_maps_to_its_lane(self):
         self.assertEqual(server._v1_route("gemini-3.5-flash-lite"),
-                         [("relay_gemini", "gemini-3.5-flash-lite")])
+                         [("google", "gemini-3.5-flash-lite")])
 
     def test_unknown_bare_model_tries_smart_lanes(self):
         attempts = server._v1_route("some-new-model")
@@ -89,14 +89,14 @@ class V1ChatTests(unittest.TestCase):
         server.Handler.keys = None  # locked: keyed lanes are skipped
 
         def fake_call(lane, path, payload=None, timeout=90):
-            self.assertEqual(lane, "relay_pollinations")
+            self.assertEqual(lane, "pollinations")
             return _ok_payload()
 
-        with mock.patch.object(server, "_v1_relay_call", fake_call):
+        with mock.patch.object(server, "_v1_upstream_call", fake_call):
             code, out, lane = server._v1_chat(
                 [{"role": "user", "content": "hi"}], "nexus-auto")
         self.assertEqual(code, 200)
-        self.assertEqual(lane, "relay_pollinations")
+        self.assertEqual(lane, "pollinations")
         self.assertEqual(out["choices"][0]["message"]["content"],
                          "hello from the lane")
 
@@ -104,17 +104,17 @@ class V1ChatTests(unittest.TestCase):
         server.Handler.keys = {}  # unlocked: keyed lanes are attempted
 
         def fake_call(lane, path, payload=None, timeout=90):
-            if lane in ("relay_gemini", "relay_openrouter"):
+            if lane in ("openrouter", "nvidia"):
                 raise HTTPError("http://x", 429, "slow down", None, None)
-            if lane == "relay_groq":
+            if lane == "google":
                 return _ok_payload("from groq")
             raise AssertionError(f"unexpected lane {lane}")
 
-        with mock.patch.object(server, "_v1_relay_call", fake_call):
+        with mock.patch.object(server, "_v1_upstream_call", fake_call):
             code, out, lane = server._v1_chat(
                 [{"role": "user", "content": "hi"}], "nexus-auto")
         self.assertEqual(code, 200)
-        self.assertEqual(lane, "relay_groq")
+        self.assertEqual(lane, "google")
 
     def test_all_lanes_down_gives_502(self):
         server.Handler.keys = {}
@@ -122,7 +122,7 @@ class V1ChatTests(unittest.TestCase):
         def fake_call(lane, path, payload=None, timeout=90):
             raise HTTPError("http://x", 503, "down", None, None)
 
-        with mock.patch.object(server, "_v1_relay_call", fake_call):
+        with mock.patch.object(server, "_v1_upstream_call", fake_call):
             code, out, lane = server._v1_chat(
                 [{"role": "user", "content": "hi"}], "nexus-auto")
         self.assertEqual(code, 502)
@@ -136,7 +136,7 @@ class V1CapTests(unittest.TestCase):
     double-counted."""
 
     COUNTS = {"ts": 0.0, "users": {"friendone": 2, "chatgpt": 1},
-              "providers": {"v1:relay_groq": 3, "groq": 50}}
+              "providers": {"v1:groq": 3, "groq": 50}}
 
     def test_today_total_requests(self):
         with mock.patch.object(server, "_today_counts",
@@ -156,8 +156,8 @@ class V1CapTests(unittest.TestCase):
                 self.assertTrue(server._instance_cap_reached())
 
 
-class V1FreeLLanesTests(unittest.TestCase):
-    """FreeLLMAPI providers as supply lanes (owner order 2026-10-09)."""
+class V1DirectLanesTests(unittest.TestCase):
+    """Direct providers as supply lanes (multi-key system 2026-12-12)."""
 
     def setUp(self):
         self._orig_keys = server.Handler.keys
@@ -168,32 +168,31 @@ class V1FreeLLanesTests(unittest.TestCase):
         server._PROVIDER_HEALTH.clear()
         server._PROVIDER_HEALTH.update(self._orig_down)
 
-    def test_freellmapi_lanes_in_auto_order(self):
+    def test_direct_lanes_in_auto_order(self):
         lanes = [lane for lane, _m in server._V1_LANES]
         for name in ("google", "openrouter", "groq", "nvidia"):
             self.assertIn(name, lanes)
-        # Relay key set first, FreeLLMAPI set next, keyless lane last.
-        self.assertLess(lanes.index("relay_nvidia"), lanes.index("google"))
-        self.assertLess(lanes.index("nvidia"), lanes.index("relay_pollinations"))
-        self.assertEqual(lanes[-1], "relay_pollinations")
+        # Best-first, keyless lane last.
+        self.assertLess(lanes.index("nvidia"), lanes.index("google"))
+        self.assertEqual(lanes[-1], "pollinations")
 
-    def test_lane_prefixed_freellmapi_model(self):
+    def test_lane_prefixed_direct_model(self):
         self.assertEqual(server._v1_route("groq/openai/gpt-oss-20b"),
                          [("groq", "openai/gpt-oss-20b")])
 
-    def test_chat_can_answer_via_freellmapi_lane(self):
+    def test_chat_can_answer_via_direct_lane(self):
         server.Handler.keys = {"groq": "fixture"}
 
         def fake_call(lane, path, payload=None, timeout=90):
             self.assertEqual(lane, "groq")
-            return _ok_payload("from freellmapi groq")
+            return _ok_payload("from groq")
 
-        with mock.patch.object(server, "_v1_relay_call", fake_call):
+        with mock.patch.object(server, "_v1_upstream_call", fake_call):
             code, out, lane = server._v1_chat(
                 [{"role": "user", "content": "hi"}], "groq/openai/gpt-oss-20b")
         self.assertEqual((code, lane), (200, "groq"))
         self.assertEqual(out["choices"][0]["message"]["content"],
-                         "from freellmapi groq")
+                         "from groq")
 
 
 class V1GenerateKeyTests(unittest.TestCase):

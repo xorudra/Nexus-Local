@@ -274,8 +274,8 @@ async function setSettings(patch,okMsg){
   if(r&&r.j&&r.j.error)toast(r.j.error);
   return false;
 }
-const KEYLESS=new Set(['aihorde','kilo','ovh','pollinations','relay_pollinations']);
-const laneOf=p=>p.provider.startsWith('relay_')||p.provider.startsWith('custom_relay_')?'Relay':(KEYLESS.has(p.provider)?'Keyless':'Direct');
+const KEYLESS=new Set(['aihorde','kilo','ovh','pollinations']);
+const laneOf=p=>KEYLESS.has(p.provider)?'Keyless':'Direct';
 const stOf=p=>p.down?['b','Down']:(p.disabled?['w','Disabled']:['','Online']);
 function upCount(){return Q?Q.providers.filter(p=>!p.down&&!p.disabled).length:0}
 function capOf(label){const a=(L.access||[]).find(x=>x.label===label);if(a&&a.cap!=null)return a.cap;return S?S.daily_cap||0:0}
@@ -451,11 +451,11 @@ function renderProviders(){
     const caps=p.caps||['chat'];
     if(PF!=='All'&&!caps.includes(PF.toLowerCase()))return'';
     if(PS&&!(p.display_name+' '+p.provider).toLowerCase().includes(PS))return'';
-    const s=stOf(p),custom=p.provider.startsWith('custom_relay_');
+    const s=stOf(p);
     const lim=lims[p.provider],today=p.history.requests[6];
     const usageLine=lim?`${Math.min(999,Math.round(today/lim*100))}% of ${fmt(lim)}/day · ${tos[p.provider]?tos[p.provider]+'s timeout':'default timeout'}`:`${fmt(today)} requests today · ${fmt(p.history.tokens[6])} tokens`;
     const hl=p.health||{};const healthLine=hl.last_error?('Last error: '+esc(hl.last_error)+(hl.last_fail?' · '+ago(hl.last_fail):'')):(hl.last_ok?('Last success '+ago(hl.last_ok)):'');
-    return `<div class="p" style="--i:${i}"><div class="lift"><b>${esc(p.display_name)}</b> <span class="sub mono">#${i+1}</span></div><div class="sub lift" style="margin:0.125rem 0 0.75rem">${caps.map(c=>c[0].toUpperCase()+c.slice(1)).join(' · ')}${p.key_configured?'':' · no key'}</div><div class="lift"><span class="dot ${s[0]}"></span>${s[1]}<span class="sub mono" style="float:right">${lat[p.provider]!=null?fmt(lat[p.provider])+'ms':''}</span></div><div class="bar" style="margin:0.75rem 0"><i style="width:${lim?Math.min(100,today/lim*100):Math.min(100,today/Math.max(...Q.providers.map(x=>x.history.requests[6]),1)*100)}%"></i></div><div class="sub mono" style="margin:-0.375rem 0 0.625rem">${usageLine}</div>${healthLine?`<div class="sub mono" style="margin:-0.375rem 0 0.625rem">${healthLine}</div>`:''}<div class="row" style="flex-wrap:wrap" data-mut><button class="ib" data-a="up" data-i="${i}" aria-label="Move up">▲</button><button class="ib" data-a="dn" data-i="${i}" aria-label="Move down">▼</button><button class="ib" data-a="ping" data-i="${i}">Test</button><button class="ib" data-a="cfg" data-i="${i}">Config</button>${custom?`<button class="ib" data-a="del" data-i="${i}">Remove</button>`:''}<button class="ib ${p.disabled?'':'on'}" data-a="en" data-i="${i}" style="margin-left:auto">${p.disabled?'OFF':'ON'}</button></div></div>`;
+    return `<div class="p" style="--i:${i}"><div class="lift"><b>${esc(p.display_name)}</b> <span class="sub mono">#${i+1}</span></div><div class="sub lift" style="margin:0.125rem 0 0.75rem">${caps.map(c=>c[0].toUpperCase()+c.slice(1)).join(' · ')}${p.key_configured?'':' · no key'}</div><div class="lift"><span class="dot ${s[0]}"></span>${s[1]}<span class="sub mono" style="float:right">${lat[p.provider]!=null?fmt(lat[p.provider])+'ms':''}</span></div><div class="bar" style="margin:0.75rem 0"><i style="width:${lim?Math.min(100,today/lim*100):Math.min(100,today/Math.max(...Q.providers.map(x=>x.history.requests[6]),1)*100)}%"></i></div><div class="sub mono" style="margin:-0.375rem 0 0.625rem">${usageLine}</div>${healthLine?`<div class="sub mono" style="margin:-0.375rem 0 0.625rem">${healthLine}</div>`:''}<div class="row" style="flex-wrap:wrap" data-mut><button class="ib" data-a="up" data-i="${i}" aria-label="Move up">▲</button><button class="ib" data-a="dn" data-i="${i}" aria-label="Move down">▼</button><button class="ib" data-a="ping" data-i="${i}">Test</button><button class="ib" data-a="cfg" data-i="${i}">Config</button><button class="ib ${p.disabled?'':'on'}" data-a="en" data-i="${i}" style="margin-left:auto">${p.disabled?'OFF':'ON'}</button></div></div>`;
   }).join('')||'<div class="empty">No providers match.</div>';
   $("#pgrid").dataset.names=JSON.stringify(names);
 }
@@ -493,15 +493,6 @@ $("#pgrid").onclick=async e=>{
     const r=await apiS('settings_set',{master_pw:_mpw,patch:{provider_limits:lims,provider_timeouts:tos}});
     if(r.status===401)_mpw='';
     if(r.j&&r.j.ok){S=r.j.settings;toast('Config saved for '+p.display_name);renderAll()}
-    else toast((r.j&&r.j.error)||'Failed');
-    return;
-  }
-  if(a==='del'){
-    const v=await dlg('Remove '+p.display_name+'?',[['Type the provider name to confirm','c','','text'],['Your master password','pw','','password']]);
-    if(!v)return;
-    if(v[0]!==p.provider.replace('custom_relay_','')){toast('Cancelled');return}
-    const r=await apiS('custom_provider_remove',{master_pw:v[1],name:v[0]});
-    if(r.j&&r.j.ok){toast(p.display_name+' removed');loadAll()}
     else toast((r.j&&r.j.error)||'Failed');
     return;
   }
@@ -594,7 +585,7 @@ function renderVaultPanel(){
   const vm=(S&&S.vault_meta)||{};
   $("#vl").innerHTML=
     `<div class="vr">🔒 <b>API service key</b><span class="sub">/v1 external API</span><code>${V1?(V1.configured?'••••••••'+esc(V1.last4||''):'not configured'):'—'}</code><a class="ib" href="/api-access" style="text-decoration:none">Manage</a></div>`+
-    `<div class="vr">🔒 <b>Shared provider keys</b><span class="sub">${keyedN} providers configured</span><code>master vault</code><a class="ib" href="/updatekeys" style="text-decoration:none">Update keys</a></div>`+
+    `<div class="vr">🔒 <b>Shared provider keys</b><span class="sub">${keyedN} providers configured</span><code>master vault</code><a class="ib" href="/integrations" style="text-decoration:none">Manage keys</a></div>`+
     L.access.map(a=>{
       const entries=vm[a.label]||[];
       const rows=entries.map(en=>`<div class="vr" style="padding-left:1.625rem">🔒 <b>${esc(a.label)}</b><span class="sub">${esc(en.provider)}</span><code>••••••••${esc(en.last4)}</code></div>`).join('');

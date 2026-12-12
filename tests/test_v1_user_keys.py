@@ -504,7 +504,7 @@ class ApiAccessPageTests(_V1KeyMixin, unittest.TestCase):
         self.assertEqual(len(groq["models"]),
                          len(set(groq["models"])))
         self.assertIn("foo/bar", lanes["openrouter"]["models"])
-        self.assertEqual(lanes["relay_gemini"]["models"],
+        self.assertEqual(lanes["google"]["models"],
                          ["gemini-3.5-flash-lite"])
 
     def test_models_by_lane_groups_live_roster(self):
