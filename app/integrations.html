@@ -209,51 +209,61 @@ background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org
    dress: breadcrumb header band, Add New Integration pill, and a
    hairline card grid (brand icon + menu, name, description, footer
    with gear + Details). */
-.page-header{max-width:1560px;padding:1rem 2rem 0}
-.crumbs{margin-bottom:0.375rem;font-size:0.65625rem}
-.page-header h1{font-size:1.5rem;margin:0 0 0.25rem;line-height:1.15}
-.page-header p{font-size:0.84375rem;line-height:1.45;max-width:780px}
+body{background:#000;color:#e8e8ec}
+body::before,body::after{display:none}
+.page-header{max-width:1560px;padding:1.125rem 2rem 0}
+.page-header::after{display:none}
+.crumbs{margin-bottom:0.5rem;font-size:0.65625rem;letter-spacing:.16em;color:#6d6d76}
+.crumbs .sep{color:#38bdf8;opacity:1}
+.crumbs .here,.crumbs span:last-child{color:#c9c9cf}
+.page-header h1{font-size:1.625rem;margin:0 0 0.375rem;line-height:1.12;letter-spacing:-.015em}
+.page-header p{font-size:0.875rem;line-height:1.5;color:#9a9aa2;max-width:600px}
 @media (max-width:68.6875em){.page-header{padding-left:4.375rem}}
-.wrap2{max-width:1560px;margin:0 auto;padding:0.625rem 2rem 1.875rem;animation:fadeUp .7s cubic-bezier(.2,.7,.3,1) both}
+.wrap2{max-width:1560px;margin:0 auto;padding:1rem 2rem 2.25rem;animation:fadeUp .7s cubic-bezier(.2,.7,.3,1) both}
 .toolbar{display:flex;align-items:center;gap:0.625rem;flex-wrap:nowrap;margin:0 0 0.75rem}
 .toolbar .bar{position:relative;flex:1 1 auto;min-width:0;max-width:460px;margin:0}
 .toolbar .bar svg.ic{position:absolute;left:13px;top:50%;transform:translateY(-50%);color:#8e8e8e;pointer-events:none}
-.toolbar .bar input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.15);border-radius:12px;color:#f2f2f2;font:0.875rem 'Space Grotesk',sans-serif;padding:0.5625rem 0.875rem 0.5625rem 2.5rem;outline:none;transition:border-color .2s,background .2s,box-shadow .2s}
+.toolbar .bar input{width:100%;box-sizing:border-box;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.1);height:44px;border-radius:14px;color:#f2f2f2;font:0.875rem 'Space Grotesk',sans-serif;padding:0 0.875rem 0 2.5rem;outline:none;transition:border-color .2s,background .2s,box-shadow .2s}
 .toolbar .bar input::placeholder{color:#71717a}
-.toolbar .bar input:focus{border-color:rgba(255,255,255,.45);background:rgba(255,255,255,.08);box-shadow: none;appearance:none}
-.addbtn{display:inline-flex;align-items:center;justify-content:center;width:40px;height:40px;flex:none;background:#f5f5f5;color:#0a0a0b;border:1px solid #f5f5f5;border-radius:12px;padding:0;cursor:pointer}
+.toolbar .bar input:focus{border-color:rgba(56,189,248,.55);background:rgba(255,255,255,.06);box-shadow: none;appearance:none}
+.addbtn{display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;flex:none;background:#f5f5f5;color:#0a0a0b;border:1px solid #f5f5f5;border-radius:14px;padding:0;cursor:pointer}
 .addbtn:hover{background:#fff}
 .addbtn .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 .count-note{margin-left:auto}
-.filters{display:flex;gap:0.5rem;overflow-x:auto;padding:0.125rem 0.125rem 0.625rem;margin:0 0 0.375rem;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.filters{display:flex;gap:0.5rem;overflow-x:auto;padding:0.125rem 0.125rem 0.875rem;margin:0 -0.125rem;scrollbar-width:none;-webkit-overflow-scrolling:touch}
 .filters::-webkit-scrollbar{display:none}
-.fchip{display:inline-flex;align-items:center;gap:0.4375rem;flex:none;height:36px;background:rgba(255,255,255,.05);color:#c9c9cf;border:1px solid rgba(255,255,255,.15);border-radius:999px;padding:0 0.8125rem;cursor:pointer;font:500 0.8125rem 'Space Grotesk',sans-serif;white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
-.fchip:hover{color:#fff;border-color:rgba(255,255,255,.35)}
+.fchip{display:inline-flex;align-items:center;gap:0.4375rem;flex:none;height:38px;background:rgba(255,255,255,.03);color:#b9b9c0;border:1px solid rgba(255,255,255,.11);border-radius:999px;padding:0 0.875rem;cursor:pointer;font:500 0.8125rem 'Space Grotesk',sans-serif;white-space:nowrap;transition:color .2s,border-color .2s,background .2s}
+.fchip:hover{color:#fff;border-color:rgba(255,255,255,.28);background:rgba(255,255,255,.06)}
 .fchip.on{background:#f5f5f5;color:#0a0a0b;border-color:#f5f5f5}
 .fchip svg{flex:none}
-.fchip .n{font-family:'JetBrains Mono',monospace;font-size:0.6875rem;opacity:.6}
+.fchip .n{font-family:'JetBrains Mono',monospace;font-size:0.6875rem;opacity:.55}
+.fchip.on .n{opacity:.5}
 .unlockbar{display:flex;align-items:center;gap:0.625rem;flex-wrap:wrap;border:1px solid rgba(251,191,36,.35);background:rgba(251,191,36,.06);border-radius:12px;padding:0.75rem 0.875rem;margin:0 0 1rem;font-size:0.84375rem;color:#e8e8e8}
 .unlockbar input{background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.16);border-radius:8px;color:#f2f2f2;padding:0.5rem 0.6875rem;font:0.8125rem 'Space Grotesk',sans-serif;min-width:210px}
 .banner{display:none;border-radius:12px;padding:0.75rem 0.875rem;margin:0 0 1rem;font-size:0.84375rem}
 .banner.ok{display:block;border:1px solid rgba(74,222,128,.4);background:rgba(74,222,128,.07);color:#e8e8e8}
 .banner.err{display:block;border:1px solid rgba(248,113,113,.4);background:rgba(248,113,113,.07);color:#e8e8e8}
-.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.0625rem;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.09);border-radius:16px;overflow:hidden}
-.icard{background:#0a0a0c;padding:0.875rem 1rem;display:flex;flex-direction:column;position:relative;box-sizing:border-box}
-.icard .top{display:flex;align-items:flex-start;justify-content:space-between;gap:0.625rem}
-.icard .icon{width:30px;height:30px;display:flex;align-items:center;justify-content:center;flex:none}
-.icard .icon svg{width:30px;height:30px}
-.icard h3{margin:0.5rem 0 0;font-size:0.96875rem;font-weight:600;color:#fff}
-.icard .desc{margin:0.3125rem 0 0;font-size:0.8125rem;line-height:1.45;color:#9a9aa2}
-.icard .stat{margin:0.5rem 0 0;font-family:'JetBrains Mono',monospace;font-size:0.6875rem;display:flex;align-items:center;gap:0.4375rem;color:#8e8e8e}
-.icard .stat .dot{width:7px;height:7px;border-radius:50%;background:#55555e;flex:none}
-.icard .stat.ok{color:#b9f5cd}.icard .stat.ok .dot{background:#4ade80}
-.icard .stat.warn{color:#fde68a}.icard .stat.warn .dot{background:#fbbf24}
-.gbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:none;background:transparent;color:#c9c9cf;cursor:pointer;flex:none;padding:0;border-radius:50%}
+.igrid{display:grid;grid-template-columns:repeat(3,1fr);gap:0.75rem}
+.icard{background:#0c0c0e;border:1px solid rgba(255,255,255,.08);border-radius:18px;padding:1rem;display:flex;flex-direction:column;position:relative;box-sizing:border-box;transition:border-color .2s,background .2s}
+.icard:hover{border-color:rgba(255,255,255,.17);background:#101013}
+.icard .top{display:flex;align-items:center;gap:0.75rem;min-width:0}
+.icard .icon{width:44px;height:44px;display:flex;align-items:center;justify-content:center;flex:none;border-radius:13px;background:rgba(255,255,255,.05);border:1px solid rgba(255,255,255,.08);box-sizing:border-box;overflow:hidden}
+.icard .icon svg{width:26px;height:26px;flex:none}
+.icard .icon img{width:26px;height:26px;object-fit:contain}
+.icard .icon .mono{width:auto;height:auto;border:none;background:transparent;padding:0}
+.icard h3{margin:0;font-size:1rem;font-weight:600;color:#fff;letter-spacing:-.01em;line-height:1.25;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icard .desc{margin:0.75rem 0 0;font-size:0.8125rem;line-height:1.55;color:#9a9aa2;min-height:3.1em;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.icard .stat{margin:0.875rem 0 0;align-self:flex-start;font-family:'JetBrains Mono',monospace;font-size:0.6875rem;letter-spacing:.01em;display:inline-flex;align-items:center;gap:0.4375rem;color:#9a9aa2;padding:0.3125rem 0.625rem;border-radius:999px;border:1px solid rgba(255,255,255,.09);background:rgba(255,255,255,.03);max-width:100%;box-sizing:border-box}
+.icard .stat span:last-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icard .stat .dot{width:6px;height:6px;border-radius:50%;background:#5c5c66;flex:none}
+.icard .stat.ok{color:#a7e8bd;border-color:rgba(74,222,128,.22);background:rgba(74,222,128,.06)}.icard .stat.ok .dot{background:#4ade80}
+.icard .stat.warn{color:#f3d98b;border-color:rgba(251,191,36,.24);background:rgba(251,191,36,.06)}.icard .stat.warn .dot{background:#fbbf24}
+.gbtn{display:inline-flex;align-items:center;justify-content:center;width:36px;height:36px;border:none;background:transparent;color:#8e8e96;cursor:pointer;flex:none;padding:0;border-radius:50%;margin-right:-0.4375rem}
 .gbtn:hover{color:#fff;background:rgba(255,255,255,.06)}
 .gbtn:active{background:rgba(255,255,255,.1)}
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.62);z-index:1200;display:none;align-items:flex-start;justify-content:center;overflow-y:auto;padding:5vh 0.875rem 2.5rem;box-sizing:border-box}
 .scrim.show{display:flex}
-.sheet{background: #000000;border:1px solid rgba(255,255,255,.16);border-radius:16px;max-width:560px;width:100%;padding:1.375rem;box-sizing:border-box}
+.sheet{background:#0a0a0c;border:1px solid rgba(255,255,255,.13);border-radius:20px;max-width:560px;width:100%;padding:1.375rem;box-sizing:border-box}
 .sheet h3{margin:0;font-size:1.125rem;color:#fff;display:flex;align-items:center;gap:0.6875rem}
 .sheet h3 .icon{width:30px;height:30px;display:flex}.sheet h3 .icon svg{width:30px;height:30px}
 .sheet .x{margin-left:auto;background:none;border:none;color:#8e8e8e;font-size:1.1875rem;cursor:pointer}
@@ -281,11 +291,11 @@ background-image:url("data:image/svg+xml,%3Csvg%20xmlns%3D%27http%3A//www.w3.org
 .addrow .st{font-size:0.75rem;color:#8e8e8e;font-family:'JetBrains Mono',monospace}
 .addrow button{margin-left:auto}
 @media (max-width:68.75em){.igrid{grid-template-columns:repeat(2,1fr)}}
-@media (max-width:42.5em){.igrid{grid-template-columns:1fr}.wrap2{padding:0.5rem 0.875rem 1.5rem}.addbtn{margin-left:0}.page-header{padding-top:0.875rem}}
+@media (max-width:42.5em){.igrid{grid-template-columns:1fr;gap:0.625rem}.wrap2{padding:0.875rem 1rem 1.75rem}.addbtn{margin-left:0}.page-header{padding-top:1rem;padding-right:1rem}.page-header h1{font-size:1.5rem}.icard{padding:0.9375rem 1rem}}
 @media (min-width:68.75em){body{width:auto}}
-.sect{font-size:1rem;font-weight:600;color:#fff;margin:1.125rem 0 0.125rem}
+.sect{font-size:1.0625rem;font-weight:600;color:#fff;letter-spacing:-.01em;margin:1.5rem 0 0.25rem}
 #aiSect .sect{margin-top:0.125rem}
-.sectsub{font-size:0.8125rem;color:#9a9aa2;margin:0 0 0.625rem;line-height:1.45;max-width:780px}
+.sectsub{font-size:0.8125rem;color:#8e8e96;margin:0 0 0.875rem;line-height:1.5;max-width:640px}
 .icon img{width:100%;height:100%;object-fit:contain;display:block}
 .mono{display:flex;align-items:center;justify-content:center;width:40px;height:40px;box-sizing:border-box;border-radius:10px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.13);font:600 0.78125rem 'Space Grotesk',sans-serif;color:#e8e8e8;letter-spacing:.04em;flex:none}
 .addrow .icon .mono{width:26px;height:26px;font-size:0.59375rem;border-radius:7px}
@@ -357,7 +367,7 @@ button:active,.btn:active,[role="button"]:active{transform:scale(.97);transition
 @media (prefers-reduced-motion: reduce){
   *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
 }
-:focus-visible{outline:2px solid #f2f2f2;outline-offset:2px}
+:focus-visible{outline:2px solid #38bdf8;outline-offset:2px}
 @media (prefers-contrast: more){button,input,select,textarea{border-color:rgba(255,255,255,.55)!important}}
 html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-size-adjust:100%}
 @media (pointer:coarse){input,textarea,select{font-size:1rem}}
@@ -607,34 +617,34 @@ html{-webkit-tap-highlight-color:transparent;-webkit-text-size-adjust:100%;text-
 <div class="page-header">
     <div class="crumbs"><a href="/">Home</a><span class="sep">/</span><span>Integrations</span></div>
     <h1>Integrations</h1>
-    <p class="sub">Connect your own AI and workspace accounts. Keys stay encrypted in your vault; every status is checked live.</p>
+    <p class="sub">Add your AI and workspace accounts here. Your keys stay private.</p>
 </div>
 
 <div class="wrap2">
   <div class="banner" id="banner"></div>
   <div class="unlockbar" id="unlockBar" style="display:none">
-    <span><b>Your integrations vault is locked.</b> Enter your Nexus password to view and manage your connections — it never leaves this request unencrypted at rest.</span>
+    <span><b>Locked.</b> Enter your Nexus password to see and manage your accounts.</span>
     <input type="password" id="unlockPw" placeholder="Your Nexus password" autocomplete="current-password">
     <button class="btnw" id="unlockBtn">Unlock</button>
     <span class="hint" id="unlockErr" style="color:#fca5a5"></span>
   </div>
   <div class="toolbar">
-    <div class="bar"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search integrations…" aria-label="Search integrations"></div>
+    <div class="bar"><svg class="ic" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="11" cy="11" r="7"/><path d="M20 20l-3.5-3.5"/></svg><input id="q" type="search" placeholder="Search…" aria-label="Search"></div>
     <button class="addbtn" id="addBtn" aria-label="Add New Integration" title="Add New Integration"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span class="sr">Add New Integration</span></button>
     <span class="count-note" id="countNote"></span>
   </div>
   <div class="filters" id="filters" role="group" aria-label="Filter integrations"></div>
   <div id="aiSect">
     <h2 class="sect">AI accounts</h2>
-    <p class="sectsub">Your key first, shared key as fallback. Tested live when you save.</p>
+    <p class="sectsub">Your key is used first. The shared key is the backup.</p>
     <div class="igrid" id="aiGrid"></div>
   </div>
   <div id="toolSect">
     <h2 class="sect">Workspace tools</h2>
-    <p class="sectsub">Everyday tools you can connect to this workspace, each with your own account.</p>
+    <p class="sectsub">Tools you can add with your own account.</p>
     <div class="igrid" id="grid"></div>
   </div>
-  <p style="margin:1.125rem 0.125rem 0;font-size:0.78125rem;color:#77777f;line-height:1.6">Connections are per-user: what you connect here is yours alone, encrypted under your own password. Nexus's own plumbing — the external API, AI provider lanes and the backup mirror — lives on the API Access, Connections and Admin pages.</p>
+  <p style="margin:1.125rem 0.125rem 0;font-size:0.78125rem;color:#77777f;line-height:1.6">What you add here is only for you. Your keys are locked with your password.</p>
 </div>
 
 <div class="scrim" id="scrim"><div class="sheet" id="sheet"></div></div>
@@ -646,31 +656,31 @@ var ICONS = {"gmail": "<svg xmlns=\"http://www.w3.org/2000/svg\" width=\"34\" he
 var GEAR = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3.2"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.87l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 1.55V21a2 2 0 1 1-4 0v-.09A1.7 1.7 0 0 0 9 19.4a1.7 1.7 0 0 0-1.87.34l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-1.55-1H3a2 2 0 1 1 0-4h.09A1.7 1.7 0 0 0 4.6 9a1.7 1.7 0 0 0-.34-1.87l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-1.55V3a2 2 0 1 1 4 0v.09a1.7 1.7 0 0 0 1 1.51 1.7 1.7 0 0 0 1.87-.34l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.7 1.7 0 0 0 19.4 9c.24.6.86 1 1.51 1H21a2 2 0 1 1 0 4h-.09a1.7 1.7 0 0 0-1.51 1z"/></svg>';
 function iconFor(d){ return ICONS[d.id] || (d.mono ? '<span class="mono">' + esc(d.mono) + '</span>' : ''); }
 var SERVICES = [
- {id:'gmail', key:'gmail', name:'Gmail', kind:'google', site:'https://mail.google.com', desc:'Integrate Gmail to send, receive, and manage emails directly from your workspace.', search:'gmail google mail email inbox send'},
- {id:'meet', key:'meet', name:'Google Meet', kind:'google', site:'https://meet.google.com', desc:'Connect your Google Meet account for seamless video conferencing.', search:'google meet video call meeting conference calendar'},
- {id:'linear', key:'linear', name:'Linear', kind:'apikey', site:'https://linear.app', desc:'Integrate Linear to manage issues, track progress, and streamline your team\u2019s workflow.', search:'linear issues projects tasks', fields:[['api_key','API key','In Linear: Settings \u2192 API \u2192 Personal API keys.']]},
- {id:'loom', key:'loom', name:'Loom', kind:'none', site:'https://www.loom.com', desc:'Integrate Loom to easily record, share, and manage video messages.', search:'loom video record screen messages'},
- {id:'zoom', key:'zoom', name:'Zoom', kind:'zoom', site:'https://zoom.us', desc:'Integrate Zoom to streamline your virtual meetings and team collaborations.', search:'zoom video meeting call conference'},
- {id:'mailchimp', key:'mailchimp', name:'Mailchimp', kind:'apikey', site:'https://mailchimp.com', desc:'Connect Mailchimp to streamline your email marketing\u2014automate campaigns.', search:'mailchimp email marketing campaigns audience', fields:[['api_key','API key','In Mailchimp: avatar \u2192 Profile \u2192 Extras \u2192 API keys. The key ends in -us followed by a number.']]},
- {id:'notion', key:'notion', name:'Notion', kind:'apikey', site:'https://www.notion.so', desc:'Capture, organize, and tackle your to-dos from anywhere.', search:'notion notes docs workspace pages', fields:[['token','Integration token','At notion.so/my-integrations create an integration, copy its secret, then share the pages it should reach with that integration.']]},
- {id:'trello', key:'trello', name:'Trello', kind:'apikey', site:'https://trello.com', desc:'Capture, organize, and tackle your to-dos from anywhere.', search:'trello boards cards tasks kanban', fields:[['api_key','API key','From trello.com/app-key \u2014 the key shown for your account.'],['token','Token','From the same app-key page, generate a token and paste it here.']]},
- {id:'jira', key:'jira', name:'Jira', kind:'apikey', site:'https://www.atlassian.com/software/jira', desc:'Track issues and manage projects with ease and full team visibility.', search:'jira atlassian issues projects tickets', fields:[['site','Site','Your Atlassian site, e.g. yourteam.atlassian.net'],['email','Account email','The email address on your Atlassian account.'],['token','API token','At id.atlassian.com \u2192 Security \u2192 API tokens.']]},
+ {id:'gmail', key:'gmail', name:'Gmail', kind:'google', site:'https://mail.google.com', desc:'Read and send email from Nexus.', search:'gmail google mail email inbox send'},
+ {id:'meet', key:'meet', name:'Google Meet', kind:'google', site:'https://meet.google.com', desc:'Create Google Meet links from Nexus.', search:'google meet video call meeting conference calendar'},
+ {id:'linear', key:'linear', name:'Linear', kind:'apikey', site:'https://linear.app', desc:'See and update your Linear issues.', search:'linear issues projects tasks', fields:[['api_key','API key','In Linear: Settings \u2192 API \u2192 Personal API keys.']]},
+ {id:'loom', key:'loom', name:'Loom', kind:'none', site:'https://www.loom.com', desc:'Record and share short videos.', search:'loom video record screen messages'},
+ {id:'zoom', key:'zoom', name:'Zoom', kind:'zoom', site:'https://zoom.us', desc:'Create Zoom meetings from Nexus.', search:'zoom video meeting call conference'},
+ {id:'mailchimp', key:'mailchimp', name:'Mailchimp', kind:'apikey', site:'https://mailchimp.com', desc:'Send email campaigns with Mailchimp.', search:'mailchimp email marketing campaigns audience', fields:[['api_key','API key','In Mailchimp: avatar \u2192 Profile \u2192 Extras \u2192 API keys. The key ends in -us followed by a number.']]},
+ {id:'notion', key:'notion', name:'Notion', kind:'apikey', site:'https://www.notion.so', desc:'Your notes and pages in Notion.', search:'notion notes docs workspace pages', fields:[['token','Integration token','At notion.so/my-integrations create an integration, copy its secret, then share the pages it should reach with that integration.']]},
+ {id:'trello', key:'trello', name:'Trello', kind:'apikey', site:'https://trello.com', desc:'Your boards and cards in Trello.', search:'trello boards cards tasks kanban', fields:[['api_key','API key','From trello.com/app-key \u2014 the key shown for your account.'],['token','Token','From the same app-key page, generate a token and paste it here.']]},
+ {id:'jira', key:'jira', name:'Jira', kind:'apikey', site:'https://www.atlassian.com/software/jira', desc:'Track work and issues in Jira.', search:'jira atlassian issues projects tickets', fields:[['site','Site','Your Atlassian site, e.g. yourteam.atlassian.net'],['email','Account email','The email address on your Atlassian account.'],['token','API token','At id.atlassian.com \u2192 Security \u2192 API tokens.']]},
 ];
 var AI_SERVICES = [
- {id:'openai', kind:'ai', name:'ChatGPT (OpenAI)', mono:'GPT', site:'https://platform.openai.com', desc:'Connect your OpenAI account \u2014 sign in with your ChatGPT subscription (via Codex) or use your own API key.', search:'chatgpt openai gpt chat gpt-5 sign in codex', help:'At platform.openai.com \u2192 API keys. Usage is billed by OpenAI to your account.', signin:'codex', signname:'ChatGPT account', signbtn:'ChatGPT', toolname:'Codex', signhelp:'After you approve, your browser tries to open a localhost page that cannot load \u2014 that is expected. Copy the FULL address from the address bar and paste it here.'},
- {id:'anthropic', kind:'ai', name:'Claude (Anthropic)', mono:'Cl', site:'https://console.anthropic.com', desc:'Connect your Anthropic account \u2014 sign in with your Claude subscription (via Claude Code) or use your own API key.', search:'claude anthropic sonnet opus sign in claude code', help:'At console.anthropic.com \u2192 API keys. Usage is billed by Anthropic to your account.', signin:'claude_oauth', signname:'Claude account', signbtn:'Claude', toolname:'Claude Code', signhelp:'After you approve, Claude shows you a code that looks like code#state. Copy the whole thing and paste it here.'},
- {id:'google', kind:'ai', name:'Gemini (Google)', mono:'Ge', site:'https://aistudio.google.com', desc:'Connect your Google account \u2014 sign in (via Gemini CLI, free tier included) or use your own AI Studio key.', search:'gemini google ai studio flash sign in gemini cli', help:'At aistudio.google.com \u2192 Get API key. The free tier needs no card.', signin:'gemini_cli', signname:'Google account', signbtn:'Google', toolname:'Gemini CLI', signhelp:'After you approve, Google shows you a code on the codeassist page. Copy it and paste it here.'},
- {id:'groq', kind:'ai', name:'Groq', mono:'Gr', site:'https://console.groq.com', desc:'Very fast open-model inference with your own Groq key \u2014 a free tier is available.', search:'groq llama fast inference', help:'At console.groq.com \u2192 API keys.'},
- {id:'openrouter', kind:'ai', name:'OpenRouter', mono:'OR', site:'https://openrouter.ai', desc:'One key for hundreds of models, including the free :free lanes Nexus already uses.', search:'openrouter models free aggregator', help:'At openrouter.ai \u2192 Keys.'},
- {id:'mistral', kind:'ai', name:'Mistral', mono:'Mi', site:'https://console.mistral.ai', desc:'Mistral AI models with your own key.', search:'mistral le chat', help:'At console.mistral.ai \u2192 API keys.'},
- {id:'cohere', kind:'ai', name:'Cohere', mono:'Co', site:'https://dashboard.cohere.com', desc:'Cohere Command models with your own key \u2014 a trial tier is available.', search:'cohere command', help:'At dashboard.cohere.com \u2192 API keys.'},
- {id:'nvidia', kind:'ai', name:'NVIDIA', mono:'Nv', site:'https://build.nvidia.com', desc:'NVIDIA-hosted open models with your own key.', search:'nvidia nim nemotron', help:'At build.nvidia.com \u2192 your account \u2192 API keys.'},
- {id:'huggingface', kind:'ai', name:'Hugging Face', mono:'HF', site:'https://huggingface.co/settings/tokens', desc:'Open models through the Hugging Face router with your own token.', search:'hugging face hf router token', help:'At huggingface.co \u2192 Settings \u2192 Access tokens.'},
- {id:'zhipu', kind:'ai', name:'Zhipu (GLM)', mono:'Zh', site:'https://open.bigmodel.cn', desc:'GLM models with your own Zhipu key.', search:'zhipu glm bigmodel', help:'At open.bigmodel.cn \u2192 API keys.'},
- {id:'cloudflare', kind:'ai', name:'Cloudflare', mono:'Cf', site:'https://dash.cloudflare.com', desc:'Workers AI models with your own Cloudflare API token.', search:'cloudflare workers ai token', help:'At dash.cloudflare.com \u2192 My Profile \u2192 API tokens (Workers AI read/edit).'}, {id:'pollinations', kind:'ai', name:'Pollinations', mono:'Po', site:'https://pollinations.ai', desc:'Keyless open models \u2014 works out of the box, nothing to connect.', search:'pollinations keyless free', help:''},
- {id:'kilo', kind:'ai', name:'Kilo', mono:'Ki', site:'https://kilo.ai', desc:'Keyless free lane \u2014 works out of the box, nothing to connect.', search:'kilo keyless free', help:''},
- {id:'ovh', kind:'ai', name:'OVH AI Endpoints', mono:'Ov', site:'https://www.ovhcloud.com', desc:'Keyless open-model endpoints \u2014 works out of the box, nothing to connect.', search:'ovh ai endpoints keyless', help:''},
- {id:'aihorde', kind:'ai', name:'AI Horde', mono:'Ho', site:'https://aihorde.net', desc:'Community-powered generation \u2014 keyless, works out of the box.', search:'ai horde keyless community', help:''}
+ {id:'openai', kind:'ai', name:'ChatGPT (OpenAI)', mono:'GPT', site:'https://platform.openai.com', desc:'Sign in with ChatGPT, or add your OpenAI key.', search:'chatgpt openai gpt chat gpt-5 sign in codex', help:'At platform.openai.com \u2192 API keys. Usage is billed by OpenAI to your account.', signin:'codex', signname:'ChatGPT account', signbtn:'ChatGPT', toolname:'Codex', signhelp:'After you approve, your browser tries to open a localhost page that cannot load \u2014 that is expected. Copy the FULL address from the address bar and paste it here.'},
+ {id:'anthropic', kind:'ai', name:'Claude (Anthropic)', mono:'Cl', site:'https://console.anthropic.com', desc:'Sign in with Claude, or add your Anthropic key.', search:'claude anthropic sonnet opus sign in claude code', help:'At console.anthropic.com \u2192 API keys. Usage is billed by Anthropic to your account.', signin:'claude_oauth', signname:'Claude account', signbtn:'Claude', toolname:'Claude Code', signhelp:'After you approve, Claude shows you a code that looks like code#state. Copy the whole thing and paste it here.', signnote:'Claude sign-in needs a paid Claude plan (Pro or higher). A free Claude account cannot sign in here \u2014 Anthropic does not allow it. If you are on the free plan, add an Anthropic API key below instead.'},
+ {id:'google', kind:'ai', name:'Gemini (Google)', mono:'Ge', site:'https://aistudio.google.com', desc:'Sign in with Google, or add your AI Studio key.', search:'gemini google ai studio flash sign in gemini cli', help:'At aistudio.google.com \u2192 Get API key. The free tier needs no card.', signin:'gemini_cli', signname:'Google account', signbtn:'Google', toolname:'Gemini CLI', signhelp:'After you approve, Google shows you a code on the codeassist page. Copy it and paste it here.'},
+ {id:'groq', kind:'ai', name:'Groq', mono:'Gr', site:'https://console.groq.com', desc:'Fast models. Add your Groq key. A free plan is there.', search:'groq llama fast inference', help:'At console.groq.com \u2192 API keys.'},
+ {id:'openrouter', kind:'ai', name:'OpenRouter', mono:'OR', site:'https://openrouter.ai', desc:'Many models with one key, including free ones.', search:'openrouter models free aggregator', help:'At openrouter.ai \u2192 Keys.'},
+ {id:'mistral', kind:'ai', name:'Mistral', mono:'Mi', site:'https://console.mistral.ai', desc:'Mistral models. Add your key to use them.', search:'mistral le chat', help:'At console.mistral.ai \u2192 API keys.'},
+ {id:'cohere', kind:'ai', name:'Cohere', mono:'Co', site:'https://dashboard.cohere.com', desc:'Cohere models. Add your key. A trial plan is there.', search:'cohere command', help:'At dashboard.cohere.com \u2192 API keys.'},
+ {id:'nvidia', kind:'ai', name:'NVIDIA', mono:'Nv', site:'https://build.nvidia.com', desc:'NVIDIA models. Add your key to use them.', search:'nvidia nim nemotron', help:'At build.nvidia.com \u2192 your account \u2192 API keys.'},
+ {id:'huggingface', kind:'ai', name:'Hugging Face', mono:'HF', site:'https://huggingface.co/settings/tokens', desc:'Open models. Add your Hugging Face token.', search:'hugging face hf router token', help:'At huggingface.co \u2192 Settings \u2192 Access tokens.'},
+ {id:'zhipu', kind:'ai', name:'Zhipu (GLM)', mono:'Zh', site:'https://open.bigmodel.cn', desc:'GLM models. Add your Zhipu key.', search:'zhipu glm bigmodel', help:'At open.bigmodel.cn \u2192 API keys.'},
+ {id:'cloudflare', kind:'ai', name:'Cloudflare', mono:'Cf', site:'https://dash.cloudflare.com', desc:'Workers AI models. Add your Cloudflare token.', search:'cloudflare workers ai token', help:'At dash.cloudflare.com \u2192 My Profile \u2192 API tokens (Workers AI read/edit).'}, {id:'pollinations', kind:'ai', name:'Pollinations', mono:'Po', site:'https://pollinations.ai', desc:'Free models. No key needed.', search:'pollinations keyless free', help:''},
+ {id:'kilo', kind:'ai', name:'Kilo', mono:'Ki', site:'https://kilo.ai', desc:'Free to use. No key needed.', search:'kilo keyless free', help:''},
+ {id:'ovh', kind:'ai', name:'OVH AI Endpoints', mono:'Ov', site:'https://www.ovhcloud.com', desc:'Free models. No key needed.', search:'ovh ai endpoints keyless', help:''},
+ {id:'aihorde', kind:'ai', name:'AI Horde', mono:'Ho', site:'https://aihorde.net', desc:'Free images from the community. No key needed.', search:'ai horde keyless community', help:''}
 ];
 var state = {unlocked:false, services:{}, ai:{}, google_configured:false, zoom_configured:false, admin:false};
 function esc(s){ return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){ return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]; }); }
@@ -687,29 +697,30 @@ function api(body){
     .then(function(r){ return r.json().then(function(j){ return {status:r.status, j:j}; }); });
 }
 function svcState(d){
-  if (d.kind === 'none') return {cls:'', text:'No public API'};
-  if (!state.unlocked) return {cls:'', text:'Vault locked'};
+  if (d.kind === 'none') return {cls:'', text:'No API yet'};
+  if (!state.unlocked) return {cls:'', text:'Locked'};
   var s = state.services[d.key];
   if (d.kind === 'google' && !state.google_configured)
-    return {cls:'warn', text:'Owner setup needed'};
+    return {cls:'warn', text:'Setup pending'};
   if (d.kind === 'zoom' && !state.zoom_configured)
-    return {cls:'warn', text:'Owner setup needed'};
+    return {cls:'warn', text:'Setup pending'};
   if (s && s.connected){
-    var t = 'Connected' + (s.account ? ' \u00b7 ' + s.account : '');
-    if (s.saved === false) return {cls:'warn', text:t + ' \u00b7 session only'};
+    var t = 'Added' + (s.account ? ' \u00b7 ' + s.account : '');
+    if (s.saved === false) return {cls:'warn', text:t + ' \u00b7 this session only'};
     return {cls:'ok', text:t};
   }
-  return {cls:'', text:'Not connected'};
+  return {cls:'', text:'Not added yet'};
 }
 function aiState(d){
-  if (d.kind === 'link') return {cls:'', text:'Connects from Setup'};
+  if (d.kind === 'link') return {cls:'', text:'Add from Setup'};
   var a = state.ai[d.id];
   if (!a) return {cls:'', text:'Checking\u2026'};
-  if (a.keyless) return {cls:'ok', text:'Keyless \u00b7 ready to use'};
-  if (a.own) return {cls:'ok', text:'Connected \u00b7 your key'};
-  if (a.oauth) return {cls:'ok', text:'Connected \u00b7 signed in'};
-  if (a.shared) return {cls:'ok', text:'Available \u00b7 Nexus shared key'};
-  return {cls:'', text:'Not connected'};
+  if (a.keyless) return {cls:'ok', text:'Free \u00b7 no key needed'};
+  if (a.own) return {cls:'ok', text:'Your key added'};
+  if (a.oauth) return {cls:'ok', text:'Signed in'};
+  if (a.shared) return {cls:'ok', text:'Ready \u00b7 shared key'};
+  if (d.signin) return {cls:'', text:'Not Connected'};
+  return {cls:'', text:'No key yet'};
 }
 function renderAiCards(){
   var g = document.getElementById('aiGrid');
@@ -718,12 +729,12 @@ function renderAiCards(){
     var st = aiState(d);
     var a = state.ai[d.id] || {};
     return '<article class="icard" data-id="' + d.id + '" data-cat="' + catOf(d) + '" data-search="' + esc(d.name + ' ' + d.search) + '">' +
-      '<div class="top"><div class="icon">' + iconFor(d) + '</div>' +
+      '<div class="top"><div class="icon">' + iconFor(d) + '</div><h3>' + esc(d.name) + '</h3>' +
       (state.admin && d.kind === 'ai'
         ? '<button class="gbtn" data-keys="' + d.id + '" aria-label="Keys" title="Keys">' + GEAR + '</button>'
         : '<button class="gbtn" data-manage="' + d.id + '" aria-label="Details" title="Details">' + GEAR + '</button>') +
       '</div>' +
-      '<h3>' + esc(d.name) + '</h3><p class="desc">' + esc(d.desc) + '</p>' +
+      '<p class="desc">' + esc(d.desc) + '</p>' +
       '<div class="stat ' + st.cls + '"><span class="dot"></span><span>' + esc(st.text) + '</span></div></article>';
   }).join('');
   applyFilter();
@@ -733,9 +744,9 @@ function renderCards(){
   g.innerHTML = SERVICES.map(function(d){
     var st = svcState(d);
     return '<article class="icard" data-id="' + d.id + '" data-cat="' + catOf(d) + '" data-search="' + esc(d.name + ' ' + d.search) + '">' +
-      '<div class="top"><div class="icon">' + (ICONS[d.id] || '') + '</div>' +
+      '<div class="top"><div class="icon">' + (ICONS[d.id] || '') + '</div><h3>' + esc(d.name) + '</h3>' +
       '<button class="gbtn" data-manage="' + d.id + '" aria-label="Details" title="Details">' + GEAR + '</button></div>' +
-      '<h3>' + esc(d.name) + '</h3><p class="desc">' + esc(d.desc) + '</p>' +
+      '<p class="desc">' + esc(d.desc) + '</p>' +
       '<div class="stat ' + st.cls + '"><span class="dot"></span><span>' + esc(st.text) + '</span></div></article>';
   }).join('');
   applyFilter();
@@ -787,7 +798,7 @@ function applyFilter(){
     c.style.display = hit ? '' : 'none';
     if (hit) shown++;
   });
-  document.getElementById('countNote').textContent = shown ? (shown + (shown === 1 ? ' integration' : ' integrations')) : 'No integrations found';
+  document.getElementById('countNote').textContent = shown ? (shown + (shown === 1 ? ' account' : ' accounts')) : 'Nothing found';
   [['aiGrid', 'aiSect'], ['grid', 'toolSect']].forEach(function(pair){
     var grid = document.getElementById(pair[0]);
     var sect = document.getElementById(pair[1]);
@@ -813,16 +824,16 @@ var panelId = null;
 function closePanel(){ scrim.classList.remove('show'); panelId = null; }
 scrim.addEventListener('click', function(e){ if (e.target === scrim) closePanel(); });
 document.addEventListener('keydown', function(e){ if (e.key === 'Escape'){ closePanel(); document.getElementById('addScrim').classList.remove('show'); } });
-function pwBlock(idp, master){ if (master) return '<label for="' + idp + '">Your master password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="One password for sign-in and shared keys"><div class="hint">Covers your sign-in vault and shared key changes below — never stored.</div>';
-  return '<label for="' + idp + '">Your Nexus password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="Encrypts this in your personal vault"><div class="hint">Used only to encrypt/decrypt your vault — never stored.</div>'; }
+function pwBlock(idp, master){ if (master) return '<label for="' + idp + '">Your master password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="For sign-in and shared keys"><div class="hint">One password for both. It is never saved.</div>';
+  return '<label for="' + idp + '">Your Nexus password</label><input type="password" id="' + idp + '" autocomplete="current-password" placeholder="Locks this with your password"><div class="hint">Only used to lock and unlock your keys. Never saved.</div>'; }
 function resultLine(html, cls){ return '<div class="result ' + (cls || '') + '" id="pResult">' + (html || '') + '</div>'; }
 function setResult(html, cls){ var r = document.getElementById('pResult'); if (r){ r.className = 'result ' + (cls || ''); r.innerHTML = html; } }
 function adminKeyForm(d, a, sharedPw){
   return '<div id="mkList"><p>Loading keys\u2026</p></div>' +
     '<label for="pf-shared-key">Add another key</label>' +
     '<input type="password" id="pf-shared-key" autocomplete="off" placeholder="Paste a new key for this AI">' +
-    '<div class="hint">' + esc(d.help || '') + ' Nexus rotates keys automatically when one hits its limit. Toggle is instant. Add and remove need your master password ' + (sharedPw ? 'above.' : 'below.') + '</div>' +
-    (sharedPw ? '' : '<label for="pf-master">Confirm master password</label>' +
+    '<div class="hint">' + esc(d.help || '') + ' Nexus switches keys on its own when one hits its limit. On and off work at once. Adding or removing needs your master password ' + (sharedPw ? 'above.' : 'below.') + '</div>' +
+    (sharedPw ? '' : '<label for="pf-master">Master password</label>' +
     '<input type="password" id="pf-master" autocomplete="current-password">') +
     '<div class="row"><button class="btnw" id="mkAdd" type="button">Add key</button></div>';
 }
@@ -877,62 +888,60 @@ function openPanel(id, focus){
   var iconHtml = iconFor(d);
   var h = '<h3><span class="icon">' + iconHtml + '</span>' + esc(d.name) + '<button class="x" id="pClose" aria-label="Close">\u2715</button></h3>';
   h += '<p>' + esc(d.desc) + '</p>';
-  if (d.site && d.kind !== 'none') h += '<div class="row"><a class="btng" href="' + d.site + '"' + (d.site.charAt(0) === '/' ? '' : ' target="_blank" rel="noopener"') + '>Open site \u2197</a></div>';
   if (d.kind === 'none'){
-    h += '<p><b style="color:#fde68a">Honest status:</b> Loom doesn\u2019t offer a public API for connecting a workspace on standard plans, so there is nothing real for Nexus to connect to yet. The moment Loom opens one, this card gets a working connect flow like the others.</p>' +
-      '<div class="row"><a class="btng" href="' + d.site + '" target="_blank" rel="noopener">Open Loom \u2197</a></div>';
+    h += '<p><b style="color:#fde68a">Not ready yet:</b> Loom does not let apps connect like this, so there is nothing to add here yet.</p>';
   } else if (d.kind === 'ai'){
     var a = state.ai[d.id] || {};
     if (a.keyless){
-      h += '<p>This lane needs no key and no account \u2014 it already works in your chats, including while the shared vault is locked.</p><div class="row"><a class="btng" href="/console">Open Console</a></div>';
-      if (state.admin) h += '<p style="margin-top:0.875rem"><b>Optional:</b> shared keys for this provider.</p>' + adminKeyForm(d, a) + resultLine();
+      h += '<p>No key or account needed. This already works in your chats.</p><div class="row"><a class="btng" href="/console">Open Console</a></div>';
+      if (state.admin) h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this AI (optional):</p>' + adminKeyForm(d, a) + resultLine();
     } else if (d.signin){
-      var RISK = '<div class="risk"><b>Read before you sign in:</b> this connection uses the same access as ' + esc(d.toolname) + ', the provider\u2019s own tool. Their terms reserve that access for their own tools, so connecting it to Nexus can put your ' + esc(d.signname) + ' at risk of limits or suspension. The officially supported route for apps is an API key. If a sign-in stops working, the provider may have expired it \u2014 just sign in again.</div>';
+      var RISK = '<div class="risk"><b>Read before you sign in:</b> this uses the same login as ' + esc(d.toolname) + ', their own tool. Their rules say this login is only for their own tools, so using it in Nexus can get your ' + esc(d.signname) + ' limited or banned. An API key is the safe, official way. If sign-in stops working, just sign in again.</div>';
       if (a.oauth){
-        h += '<p>Signed in' + (a.oauth_account ? ' as <b>' + esc(a.oauth_account) + '</b>' : '') + ' with your ' + esc(d.signname) + '. In chat, pick the <b>Sign-in</b> lane for this provider to run on your subscription. The token is encrypted in your vault.</p>' +
+        h += '<p>Signed in' + (a.oauth_account ? ' as <b>' + esc(a.oauth_account) + '</b>' : '') + ' with your ' + esc(d.signname) + '. Pick the <b>Sign-in</b> option in chat to use your plan. Your login is locked with your password.</p>' +
           pwBlock('pPw', state.admin) + '<div class="row"><button class="btng danger" id="pOauthDisc">Disconnect sign-in</button></div>';
       } else {
-        h += RISK +
+        h += (d.signnote ? '<p><b>Paid plan needed.</b> ' + esc(d.signnote) + '</p>' : '') + RISK +
           '<div class="row"><a class="btnw" href="/api/integrations/aioauth/' + d.signin + '/start" target="_blank" rel="noopener">Sign in with ' + esc(d.signbtn) + '</a></div>' +
           '<label for="pf-code">Code from ' + esc(d.toolname) + '</label><textarea id="pf-code" rows="2" placeholder="Paste the code or the full address here"></textarea><div class="hint">' + esc(d.signhelp) + '</div>' +
           pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pOauthDone">Complete sign-in</button></div>';
       }
       if (state.admin){
-        h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this provider:</p>' + adminKeyForm(d, a, 'pPw') + resultLine();
+        h += '<p style="margin-top:0.875rem"><b>Shared keys</b> for this AI:</p>' + adminKeyForm(d, a, 'pPw') + resultLine();
       } else {
-        h += '<p style="margin-top:0.875rem"><b>Or use an API key instead</b> \u2014 the route the providers officially support for apps:</p>';
-        if (a.own) h += '<p>Connected with <b>your key</b> \u2014 your chats prefer it over the Nexus shared key' + (a.shared ? ', which stays as a fallback' : '') + '. The key itself is never shown again; paste a new one to replace it.</p>';
-        else if (a.shared) h += '<p>Nexus has a shared key for this provider, so it already works in your chats. Connect your own key to run on your own account instead.</p>';
-        else h += '<p>Paste your own API key and your chats can run on this provider with your account.</p>';
+        h += '<p style="margin-top:0.875rem"><b>Or add an API key instead:</b></p>';
+        if (a.own) h += '<p>Your key is added. Your chats use it first, before the shared key' + (a.shared ? ', which stays as backup' : '') + '. The key is never shown again. Paste a new one to change it.</p>';
+        else if (a.shared) h += '<p>A shared key is already added, so this works in your chats. Add your own key if you want to use your own account.</p>';
+        else h += '<p>Add your API key to use this in your chats.</p>';
         h += '<label for="pf-key">API key</label><input id="pf-key" autocomplete="off" placeholder="' + (a.own ? '\u2022\u2022\u2022\u2022 saved \u2014 paste to replace' : 'Paste your key') + '"><div class="hint">' + esc(d.help || '') + '</div>';
         h += '<div class="hint">Uses your Nexus password above \u2014 one password for sign-in and your API key.</div><div class="row"><button class="btnw" id="pAiSave">' + (a.own ? 'Replace key' : 'Connect') + '</button>' +
-          ((a.own || a.shared) ? '<button class="btng" id="pAiTest">Test connection</button>' : '') +
+          ((a.own || a.shared) ? '<button class="btng" id="pAiTest">Test it</button>' : '') +
           (a.own ? '<button class="btng danger" id="pAiDisc">Disconnect</button>' : '') + '</div>' + resultLine();
       }
     } else if (state.admin){
-      h += '<p>' + (a.shared ? 'A Nexus shared key is configured, so this provider is available to everyone.' : 'No Nexus shared key is configured for this provider.') + '</p>' + adminKeyForm(d, a) + resultLine();
+      h += '<p>' + (a.shared ? 'A shared key is added, so everyone can use this AI.' : 'No shared key added yet.') + '</p>' + adminKeyForm(d, a) + resultLine();
     } else {
-      if (a.own) h += '<p>Connected with <b>your key</b> \u2014 your chats prefer it over the Nexus shared key' + (a.shared ? ', which stays as a fallback' : '') + '. The key itself is never shown again; paste a new one to replace it.</p>';
-      else if (a.shared) h += '<p>Nexus has a shared key for this provider, so it already works in your chats. Connect your own key to run on your own account instead.</p>';
-      else h += '<p>Not connected. Paste your own API key and your chats can run on this provider with your account.</p>';
+      if (a.own) h += '<p>Your key is added. Your chats use it first, before the shared key' + (a.shared ? ', which stays as backup' : '') + '. The key is never shown again. Paste a new one to change it.</p>';
+      else if (a.shared) h += '<p>A shared key is already added, so this works in your chats. Add your own key if you want to use your own account.</p>';
+      else h += '<p>No key yet. Add your API key to use this in your chats.</p>';
       h += '<label for="pf-key">API key</label><input id="pf-key" autocomplete="off" placeholder="' + (a.own ? '\u2022\u2022\u2022\u2022 saved \u2014 paste to replace' : 'Paste your key') + '"><div class="hint">' + esc(d.help || '') + '</div>';
       h += pwBlock('pPw') + '<div class="row"><button class="btnw" id="pAiSave">' + (a.own ? 'Replace key' : 'Connect') + '</button>' +
-        ((a.own || a.shared) ? '<button class="btng" id="pAiTest">Test connection</button>' : '') +
+        ((a.own || a.shared) ? '<button class="btng" id="pAiTest">Test it</button>' : '') +
         (a.own ? '<button class="btng danger" id="pAiDisc">Disconnect</button>' : '') + '</div>' + resultLine();
     }
   } else if (!state.unlocked){
-    if (state.admin) h += '<p>Sign in again to manage this connection.</p>';
-    else h += '<p>Your integrations vault is locked. Unlock it to manage this connection.</p>' + pwBlock('pPw') +
-      '<div class="row"><button class="btnw" id="pUnlock">Unlock vault</button></div>' + resultLine();
+    if (state.admin) h += '<p>Sign in again to manage this account.</p>';
+    else h += '<p>Locked. Unlock to manage this account.</p>' + pwBlock('pPw') +
+      '<div class="row"><button class="btnw" id="pUnlock">Unlock</button></div>' + resultLine();
   } else if (d.kind === 'apikey'){
     if (s.connected){
-      h += '<p>Connected' + (s.account ? ' as <b>' + esc(s.account) + '</b>' : '') + '. The key itself is never shown again \u2014 paste a new one below to replace it.</p>';
+      h += '<p>Added' + (s.account ? ' as <b>' + esc(s.account) + '</b>' : '') + '. The key itself is never shown again \u2014 paste a new one below to replace it.</p>';
     }
     d.fields.forEach(function(f){
       h += '<label for="pf-' + f[0] + '">' + esc(f[1]) + '</label><input id="pf-' + f[0] + '" autocomplete="off" placeholder="' + (s.connected ? '\u2022\u2022\u2022\u2022 saved \u2014 paste to replace' : 'Paste here') + '"><div class="hint">' + esc(f[2]) + '</div>';
     });
     h += pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pSave">Save key</button>' +
-      (s.connected ? '<button class="btng" id="pTest">Test connection</button><button class="btng danger" id="pDisc">Disconnect</button>' : '') +
+      (s.connected ? '<button class="btng" id="pTest">Test it</button><button class="btng danger" id="pDisc">Disconnect</button>' : '') +
       '</div>' + resultLine();
     if (focus === 'disconnect' && s.connected) h += '';
   } else if (d.kind === 'google' || d.kind === 'zoom'){
@@ -940,17 +949,17 @@ function openPanel(id, focus){
     var configured = prov === 'google' ? state.google_configured : state.zoom_configured;
     var entry = state.services[d.key] || {};
     if (!configured){
-      h += '<p><b style="color:#fde68a">Owner setup needed.</b> Connecting ' + (prov === 'google' ? 'Google' : 'Zoom') + ' accounts uses an OAuth app registered by the Nexus owner. Until it exists on this server, there is nothing real to connect to.</p>';
+      h += '<p><b style="color:#fde68a">Setup pending.</b> ' + (prov === 'google' ? 'Google' : 'Zoom') + ' sign-in is not set up on this server yet, so you cannot add it right now.</p>';
       if (state.admin){
-        h += '<p>As the owner: create the OAuth app (free), then add these to the server environment file and restart Nexus:</p>' +
+        h += '<p>To set it up: create the OAuth app (free), add these to the server settings, and restart Nexus:</p>' +
           '<p><span class="code">NEXUS_INTG_' + prov.toUpperCase() + '_ID</span> <span class="code">NEXUS_INTG_' + prov.toUpperCase() + '_SECRET</span></p>' +
-          '<p>Redirect URI to register: <span class="code">' + esc(location.origin) + '/api/integrations/' + prov + '/callback</span></p>';
+          '<p>Redirect URI to add: <span class="code">' + esc(location.origin) + '/api/integrations/' + prov + '/callback</span></p>';
       }
     } else if (!entry.connected){
       h += '<div class="row"><a class="btnw" href="/api/integrations/' + prov + '/start">Connect with ' + (prov === 'google' ? 'Google' : 'Zoom') + '</a></div>' +
-        '<p class="hint">You\u2019ll approve access on ' + (prov === 'google' ? 'Google' : 'Zoom') + '\u2019s own page. Nexus receives a token for this connection only.</p>' + resultLine();
+        '<p class="hint">You will approve this on ' + (prov === 'google' ? 'Google' : 'Zoom') + '\u2019s own page.</p>' + resultLine();
     } else {
-      h += '<p>Connected as <b>' + esc(entry.account || '') + '</b>.' + (entry.saved ? '' : ' <b style="color:#fde68a">This connection is only in this session</b> \u2014 save it below to keep it after you sign out.') + '</p>';
+      h += '<p>Added as <b>' + esc(entry.account || '') + '</b>.' + (entry.saved ? '' : ' <b style="color:#fde68a">Added for this session only.</b> Save it below to keep it after you sign out.') + '</p>';
       if (d.id === 'gmail'){
         h += '<div class="row"><button class="btng" id="pInbox">Show latest emails</button></div><div class="inbox" id="pInboxList"></div>' +
           '<label for="pmTo">Send an email \u2014 to</label><input id="pmTo" placeholder="name@example.com">' +
@@ -970,8 +979,8 @@ function openPanel(id, focus){
           '<label for="pmMins">Duration (minutes)</label><input id="pmMins" type="number" value="40" min="5" max="480">' +
           '<div class="row"><button class="btnw" id="pMeet">Create Zoom meeting</button></div>';
       }
-      h += '<div class="row"><button class="btng" id="pTest">Test connection</button><button class="btng danger" id="pDisc">Disconnect</button></div>';
-      if (!entry.saved) h += pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pSaveOauth">Save connection to my vault</button></div>';
+      h += '<div class="row"><button class="btng" id="pTest">Test it</button><button class="btng danger" id="pDisc">Disconnect</button></div>';
+      if (!entry.saved) h += pwBlock('pPw', state.admin) + '<div class="row"><button class="btnw" id="pSaveOauth">Save for next time</button></div>';
       else h += pwBlock('pPw', state.admin);
       h += resultLine();
     }
@@ -1000,22 +1009,22 @@ function wirePanel(d, focus){
   if (ps) ps.addEventListener('click', function(){
     var fields = {};
     d.fields.forEach(function(f){ fields[f[0]] = document.getElementById('pf-' + f[0]).value; });
-    setResult('Saving and verifying with ' + d.name + '\u2026', '');
+    setResult('Saving and checking with ' + d.name + '\u2026', '');
     var pwv1 = document.getElementById('pPw').value;
     api({action:'save', service:d.key, fields:fields, password: pwv1}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Save failed.'), 'err'); return; }
       applyState(r.j);
-      if (r.j.verified) setResult('Saved and verified \u2014 connected as ' + esc(r.j.account || '') + '.', 'ok');
-      else setResult('Saved, but ' + d.name + ' did not accept it: ' + esc(r.j.detail || '') + ' Fix the key and save again.', 'err');
+      if (r.j.verified) setResult('Saved. Added as ' + esc(r.j.account || '') + '.', 'ok');
+      else setResult('Saved, but ' + d.name + ' did not accept it: ' + esc(r.j.detail || '') + ' Check the key and save again.', 'err');
     });
   });
   var pt = document.getElementById('pTest');
   if (pt) pt.addEventListener('click', function(){
-    setResult('Testing with ' + d.name + '\u2026', '');
+    setResult('Checking with ' + d.name + '\u2026', '');
     api({action:'test', service:d.key}).then(function(r){
       if (r.j && r.j.ok !== undefined){
         applyState(r.j);
-        setResult(r.j.ok ? ('Live \u2014 ' + esc(r.j.detail || '') + (r.j.account ? ' (' + esc(r.j.account) + ')' : '')) : ('Failed \u2014 ' + esc(r.j.detail || '')), r.j.ok ? 'ok' : 'err');
+        setResult(r.j.ok ? ('Working \u2014 ' + esc(r.j.detail || '') + (r.j.account ? ' (' + esc(r.j.account) + ')' : '')) : ('Not working \u2014 ' + esc(r.j.detail || '')), r.j.ok ? 'ok' : 'err');
       } else setResult(esc((r.j && r.j.error) || 'Test failed.'), 'err');
     });
   });
@@ -1023,11 +1032,11 @@ function wirePanel(d, focus){
   if (pd) pd.addEventListener('click', function(){
     var pwEl = document.getElementById('pPw');
     var pw = pwEl ? pwEl.value : '';
-    if (!pw){ setResult('Enter your Nexus password above to disconnect (it re-encrypts your vault).', 'err'); return; }
+    if (!pw){ setResult('Enter your Nexus password above to remove this.', 'err'); return; }
     api({action:'disconnect', service:d.key, password: pw}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Disconnect failed.'), 'err'); return; }
       applyState(r.j);
-      setResult('Disconnected. The stored credential was removed from your vault.', 'ok');
+      setResult('Removed. It is deleted from your saved accounts.', 'ok');
       setTimeout(function(){ openPanel(d.id); }, 900);
     });
   });
@@ -1038,7 +1047,7 @@ function wirePanel(d, focus){
     api({action:'save_oauth', service:prov, password: pwv2}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Save failed.'), 'err'); return; }
       applyState(r.j);
-      setResult('Saved to your vault \u2014 this connection now survives sign-out.', 'ok');
+      setResult('Saved. It will stay after you sign out.', 'ok');
       setTimeout(function(){ openPanel(d.id); }, 900);
     });
   });
@@ -1048,7 +1057,7 @@ function wirePanel(d, focus){
     list.innerHTML = '<div>Loading\u2026</div>';
     api({action:'gmail_inbox'}).then(function(r){
       var ms = (r.j && r.j.messages) || [];
-      list.innerHTML = ms.length ? ms.map(function(m){ return '<div><b>' + esc(m.subject) + '</b><br><span style="color:#8e8e8e">' + esc(m.from) + '</span></div>'; }).join('') : '<div>No messages returned.</div>';
+      list.innerHTML = ms.length ? ms.map(function(m){ return '<div><b>' + esc(m.subject) + '</b><br><span style="color:#8e8e8e">' + esc(m.from) + '</span></div>'; }).join('') : '<div>No emails found.</div>';
     });
   });
   var psend = document.getElementById('pSend');
@@ -1073,55 +1082,55 @@ function wirePanel(d, focus){
   var pas = document.getElementById('pAiSave');
   if (pas) pas.addEventListener('click', function(){
     var pwv = (document.getElementById('pPw2') || document.getElementById('pPw')).value;
-    setResult('Saving and verifying with ' + d.name + '\u2026', '');
+    setResult('Saving and checking with ' + d.name + '\u2026', '');
     api({action:'ai_save', service:d.id, api_key: document.getElementById('pf-key').value, password: pwv}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Save failed.'), 'err'); return; }
       applyState(r.j);
-      if (r.j.verified) setResult('Connected \u2014 ' + esc(r.j.detail || 'the provider accepted your key') + '.', 'ok');
-      else setResult('Saved, but the provider did not accept it: ' + esc(r.j.detail || '') + ' Fix the key and save again.', 'err');
+      if (r.j.verified) setResult('Added. ' + esc(r.j.detail || 'Your key works') + '.', 'ok');
+      else setResult('Saved, but it did not accept the key: ' + esc(r.j.detail || '') + ' Check the key and save again.', 'err');
     });
   });
   var pat = document.getElementById('pAiTest');
   if (pat) pat.addEventListener('click', function(){
-    setResult('Testing with ' + d.name + '\u2026', '');
+    setResult('Checking with ' + d.name + '\u2026', '');
     api({action:'ai_test', service:d.id}).then(function(r){
-      if (r.j && r.j.ok !== undefined){ applyState(r.j); setResult(r.j.ok ? ('Live \u2014 ' + esc(r.j.detail || '')) : ('Failed \u2014 ' + esc(r.j.detail || '')), r.j.ok ? 'ok' : 'err'); }
+      if (r.j && r.j.ok !== undefined){ applyState(r.j); setResult(r.j.ok ? ('Working \u2014 ' + esc(r.j.detail || '')) : ('Not working \u2014 ' + esc(r.j.detail || '')), r.j.ok ? 'ok' : 'err'); }
       else setResult(esc((r.j && r.j.error) || 'Test failed.'), 'err');
     });
   });
   var pad = document.getElementById('pAiDisc');
   if (pad) pad.addEventListener('click', function(){
     var pwEl = document.getElementById('pPw2') || document.getElementById('pPw');
-    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password above to disconnect.', 'err'); return; }
+    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password above to remove this.', 'err'); return; }
     var pwv = pwEl.value;
     api({action:'ai_disconnect', service:d.id, password: pwv}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Disconnect failed.'), 'err'); return; }
-      applyState(r.j); setResult('Disconnected \u2014 your key was removed from your vault.', 'ok');
+      applyState(r.j); setResult('Removed. Your key is deleted.', 'ok');
       setTimeout(function(){ openPanel(d.id); }, 900);
     });
   });
   var pod = document.getElementById('pOauthDone');
   if (pod) pod.addEventListener('click', function(){
     var pwEl = document.getElementById('pPw');
-    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password \u2014 the sign-in token is encrypted with it.', 'err'); return; }
+    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password to save this sign-in safely.', 'err'); return; }
     var pwv = pwEl.value;
-    setResult('Exchanging the code with ' + d.name + '\u2026', '');
+    setResult('Checking the code with ' + d.name + '\u2026', '');
     var txtv = document.getElementById('pf-code').value;
     api({action:'oauth_paste', service:d.signin, text:txtv, password: pwv}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Sign-in failed.'), 'err'); return; }
       applyState(r.j);
-      setResult('Signed in' + (r.j.account ? ' as ' + esc(r.j.account) : '') + ' \u2014 in chat, pick the Sign-in lane for this provider.', 'ok');
+      setResult('Signed in' + (r.j.account ? ' as ' + esc(r.j.account) : '') + '. Pick the Sign-in option in chat.', 'ok');
       setTimeout(function(){ openPanel(d.id); }, 1200);
     });
   });
   var podc = document.getElementById('pOauthDisc');
   if (podc) podc.addEventListener('click', function(){
     var pwEl = document.getElementById('pPw');
-    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password above to disconnect.', 'err'); return; }
+    if (!pwEl || !pwEl.value){ setResult('Enter your Nexus password above to remove this.', 'err'); return; }
     var pwv = pwEl.value;
     api({action:'oauth_disconnect', service:d.signin, password: pwv}).then(function(r){
       if (r.status !== 200){ setResult(esc(r.j.error || 'Disconnect failed.'), 'err'); return; }
-      applyState(r.j); setResult('Sign-in disconnected \u2014 the stored token was removed from your vault.', 'ok');
+      applyState(r.j); setResult('Sign-in removed. It is deleted from your saved accounts.', 'ok');
       setTimeout(function(){ openPanel(d.id); }, 900);
     });
   });
@@ -1151,7 +1160,7 @@ var addScrim = document.getElementById('addScrim'), addSheet = document.getEleme
 addScrim.addEventListener('click', function(e){ if (e.target === addScrim) addScrim.classList.remove('show'); });
 document.getElementById('addBtn').addEventListener('click', function(){
   var h = '<h3>Add New Integration<button class="x" id="aClose" aria-label="Close">\u2715</button></h3>' +
-    '<p>Every integration Nexus supports is below \u2014 connect one, or manage one you already have.</p>';
+    '<p>Pick one below to add it, or open one you already added.</p>';
   h += '<p style="margin-top:0.375rem">AI accounts</p>';
   AI_SERVICES.forEach(function(d){
     var st = aiState(d);
@@ -1165,8 +1174,8 @@ document.getElementById('addBtn').addEventListener('click', function(){
       '<button class="btng" data-addopen="' + d.id + '">' + (state.services[d.key] && state.services[d.key].connected ? 'Manage' : 'Connect') + '</button></div>';
   });
   if (state.admin){
-    h += '<p style="margin-top:1rem">Owner extras</p>' +
-      '<div class="addrow"><span><span class="nm">External API consumer</span><br><span class="st">Service key for /v1</span></span><a class="btng" href="/api-access" style="margin-left:auto;text-decoration:none">API Access</a></div>';
+    h += '<p style="margin-top:1rem">Admin</p>' +
+      '<div class="addrow"><span><span class="nm">API access</span><br><span class="st">Keys for outside apps</span></span><a class="btng" href="/api-access" style="margin-left:auto;text-decoration:none">API Access</a></div>';
   }
   addSheet.innerHTML = h;
   addScrim.classList.add('show');
