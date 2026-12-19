@@ -27,4 +27,3 @@ export function down(db) {
     DROP TABLE IF EXISTS catalog_model_tombstones;
   `);
 }
-//# sourceMappingURL=20260627_000002_catalog_model_state.js.map

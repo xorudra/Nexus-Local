@@ -178,4 +178,3 @@ export function stopCooldownProbe() {
 export function resetCooldownProbeState() {
     keyState.clear();
 }
-//# sourceMappingURL=cooldown-probe.js.map

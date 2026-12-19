@@ -34,4 +34,3 @@ export class SpekaProvider extends OpenAICompatProvider {
         throw providerHttpError(res, 'Speka key validation is temporarily inconclusive');
     }
 }
-//# sourceMappingURL=speka.js.map

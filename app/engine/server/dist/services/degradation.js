@@ -113,4 +113,3 @@ export function resetDegradationState() {
     state.recoveredSince = null;
     lastSnapshot = null;
 }
-//# sourceMappingURL=degradation.js.map

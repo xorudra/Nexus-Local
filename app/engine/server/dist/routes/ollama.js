@@ -592,4 +592,3 @@ ollamaRouter.post('/api/embeddings', (req, res, next) => {
     }
     return handleEmbed(req, res, true);
 });
-//# sourceMappingURL=ollama.js.map

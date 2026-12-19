@@ -37,4 +37,3 @@ cacheRouter.delete('/', (_req, res) => {
     const removed = clearCache();
     res.json({ cleared: removed });
 });
-//# sourceMappingURL=cache.js.map

@@ -299,4 +299,3 @@ export class SailProvider extends BaseProvider {
         return this.validationResult(res);
     }
 }
-//# sourceMappingURL=sail.js.map

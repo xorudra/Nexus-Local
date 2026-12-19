@@ -79,4 +79,3 @@ compressionRouter.post('/preview', (req, res) => {
         stats: result.stats,
     });
 });
-//# sourceMappingURL=compression.js.map

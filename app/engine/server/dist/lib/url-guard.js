@@ -226,4 +226,3 @@ export async function assertProviderUrlAllowed(rawUrl) {
         throw new Error(`Custom provider URL blocked: ${verdict.reason}`);
     }
 }
-//# sourceMappingURL=url-guard.js.map

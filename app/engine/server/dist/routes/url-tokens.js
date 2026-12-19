@@ -28,4 +28,3 @@ urlTokenRouter.use(proxyRouter);
 urlTokenRouter.use(responsesRouter);
 // Headerless clients may also use /v1/t/{token}/api/chat and /api/tags.
 urlTokenRouter.use(ollamaRouter);
-//# sourceMappingURL=url-tokens.js.map

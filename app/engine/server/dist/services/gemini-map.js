@@ -75,4 +75,3 @@ export function resolveGeminiModel(model) {
     }
     return raw || 'auto';
 }
-//# sourceMappingURL=gemini-map.js.map

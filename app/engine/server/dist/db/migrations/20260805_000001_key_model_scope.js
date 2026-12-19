@@ -14,4 +14,3 @@ export function down(db) {
         db.prepare('ALTER TABLE api_keys DROP COLUMN model_scope_json').run();
     }
 }
-//# sourceMappingURL=20260805_000001_key_model_scope.js.map

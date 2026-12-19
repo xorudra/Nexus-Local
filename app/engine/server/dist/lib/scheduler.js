@@ -8,4 +8,3 @@ export class NodeScheduler {
         return () => clearTimeout(id);
     }
 }
-//# sourceMappingURL=scheduler.js.map

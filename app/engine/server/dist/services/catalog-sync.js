@@ -805,4 +805,3 @@ export function stopCatalogSync() {
         cancelInterval = null;
     }
 }
-//# sourceMappingURL=catalog-sync.js.map

@@ -1179,4 +1179,3 @@ export function learnLimitFromError(modelDbId, err) {
     const result = withDb(db => db.prepare(`UPDATE models SET ${col} = ? WHERE id = ? AND (${col} IS NULL OR ${col} > ?)`).run(parsed.limit, modelDbId, parsed.limit));
     return result && result.changes > 0 ? parsed : null;
 }
-//# sourceMappingURL=ratelimit.js.map

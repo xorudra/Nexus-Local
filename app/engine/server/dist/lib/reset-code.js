@@ -36,4 +36,3 @@ export function resetCodeMatches(provided) {
     }
     return _code.matches(provided);
 }
-//# sourceMappingURL=reset-code.js.map

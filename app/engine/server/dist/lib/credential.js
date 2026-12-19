@@ -15,4 +15,3 @@ export function bearerAuthHeader(apiKey) {
         return {};
     return { Authorization: `Bearer ${apiKey.trim()}` };
 }
-//# sourceMappingURL=credential.js.map

@@ -19,4 +19,3 @@ export function up(db) {
 export function down(db) {
     db.exec('DROP TABLE IF EXISTS backups');
 }
-//# sourceMappingURL=20260823_000002_backups_table.js.map

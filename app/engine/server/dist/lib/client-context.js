@@ -36,4 +36,3 @@ export function clientContextMiddleware(req, _res, next) {
 export function getClientContext() {
     return storage.getStore() ?? { ip: null, userAgent: null, agent: null };
 }
-//# sourceMappingURL=client-context.js.map

@@ -22,4 +22,3 @@ export function down(db) {
         db.prepare('ALTER TABLE profiles DROP COLUMN auto_include_new_models').run();
     }
 }
-//# sourceMappingURL=20260823_000004_profile_auto_include.js.map

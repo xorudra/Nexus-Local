@@ -156,4 +156,3 @@ export function restrictAllToOwner(targets, opts) {
     }
     return failed;
 }
-//# sourceMappingURL=file-permissions.js.map

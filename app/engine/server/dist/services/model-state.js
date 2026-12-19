@@ -339,4 +339,3 @@ export function deleteTombstonedCatalogModels(db) {
     }
     return chatRows.length + mediaRows.length;
 }
-//# sourceMappingURL=model-state.js.map

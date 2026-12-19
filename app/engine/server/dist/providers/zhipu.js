@@ -92,4 +92,3 @@ export class ZhipuProvider extends OpenAICompatProvider {
         return this.validationResult(domesticRes);
     }
 }
-//# sourceMappingURL=zhipu.js.map

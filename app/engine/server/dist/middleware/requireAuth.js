@@ -14,4 +14,3 @@ export function requireAuth(req, res, next) {
     req.user = session;
     next();
 }
-//# sourceMappingURL=requireAuth.js.map

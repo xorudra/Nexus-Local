@@ -32,4 +32,3 @@ export function down(db) {
         }
     }
 }
-//# sourceMappingURL=20260904_000001_key_monthly_budget.js.map

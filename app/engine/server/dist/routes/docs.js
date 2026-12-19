@@ -18,4 +18,3 @@ docsRouter.get('/docs', (_req, res) => {
     res.setHeader('Cache-Control', 'public, max-age=3600');
     res.type('html').send(DOCS_HTML);
 });
-//# sourceMappingURL=docs.js.map

@@ -120,4 +120,3 @@ export function installProcessSafetyNet(hooks = {}) {
     process.on('uncaughtException', (err) => handleProcessError('uncaughtException', err, hooks));
     process.on('unhandledRejection', (reason) => handleProcessError('unhandledRejection', reason, hooks));
 }
-//# sourceMappingURL=process-safety-net.js.map

@@ -17,4 +17,3 @@ export function up(db) {
 export function down(db) {
     db.prepare("UPDATE models SET supports_tools = 0 WHERE platform = 'custom'").run();
 }
-//# sourceMappingURL=20260706_000002_custom_model_tool_support.js.map

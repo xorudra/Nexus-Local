@@ -25,4 +25,3 @@ export function up(db) {
 export function down(db) {
     db.exec('DROP INDEX IF EXISTS idx_quota_balance_observations');
 }
-//# sourceMappingURL=20260915_000001_quota_snapshot_freshness.js.map

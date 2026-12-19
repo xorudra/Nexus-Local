@@ -38,4 +38,3 @@ export function down(db) {
     )
   `).run();
 }
-//# sourceMappingURL=20260727_000001_agent_compatibility.js.map

@@ -189,4 +189,3 @@ export class AIHordeProvider extends BaseProvider {
         return this.validationResult(res);
     }
 }
-//# sourceMappingURL=aihorde.js.map

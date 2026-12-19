@@ -129,4 +129,3 @@ export function documentRejectionMessage(reasons) {
         'Send the text instead — either a `text` content block, or a document block with a ' +
         '`text` or `content` source, both of which are passed through.');
 }
-//# sourceMappingURL=anthropic-documents.js.map

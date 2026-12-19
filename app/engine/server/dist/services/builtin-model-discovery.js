@@ -293,4 +293,3 @@ export function startBuiltinModelDiscovery(db, scheduler) {
         return null;
     return scheduler.every(intervalMs, () => { void runBuiltinModelDiscovery(db); }, { name: 'builtin-model-discovery' });
 }
-//# sourceMappingURL=builtin-model-discovery.js.map

@@ -49,4 +49,3 @@ export function down(db) {
             update.run(row.id);
     }
 }
-//# sourceMappingURL=20260802_000001_custom_endpoint_host_labels.js.map

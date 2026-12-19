@@ -150,4 +150,3 @@ export function getEndpointTimeBudgetMs(baseBudgetMs, platform, endpointScope = 
         return baseBudgetMs;
     }
 }
-//# sourceMappingURL=ttfb-budget.js.map

@@ -40,4 +40,3 @@ export function deleteUnusedCustomEndpointKey(db, keyId) {
         return;
     db.prepare("DELETE FROM api_keys WHERE platform = 'custom' AND base_url = ?").run(row.base_url);
 }
-//# sourceMappingURL=custom-provider-cleanup.js.map

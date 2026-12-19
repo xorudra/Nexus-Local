@@ -34,4 +34,3 @@ export function up(db) {
 export function down(db) {
     db.prepare('DELETE FROM settings WHERE key = ?').run(SETTING_KEY);
 }
-//# sourceMappingURL=20260903_000001_mcp_enabled_default.js.map

@@ -2014,4 +2014,3 @@ export function hasEnabledToolsModel() {
     const db = getDb();
     return getActiveChain(db).some(entry => entry.enabled === 1 && entry.supports_tools === 1);
 }
-//# sourceMappingURL=router.js.map

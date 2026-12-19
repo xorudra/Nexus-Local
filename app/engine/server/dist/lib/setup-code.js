@@ -32,4 +32,3 @@ export function clearSetupCode() {
 export function setupCodeMatches(provided) {
     return _code.matches(provided);
 }
-//# sourceMappingURL=setup-code.js.map

@@ -83,4 +83,3 @@ function confirmObservation(key, requestToken) {
     existing.lastRequest = requestToken;
     return existing.count >= RETIREMENT_CONFIRMATIONS_REQUIRED;
 }
-//# sourceMappingURL=model-retirement.js.map

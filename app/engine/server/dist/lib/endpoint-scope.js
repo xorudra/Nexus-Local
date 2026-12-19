@@ -92,4 +92,3 @@ export function endpointRefMatches(requested, endpointScope) {
     // the same token.
     return endpointHandle(ref) === endpointHandle(endpointScope);
 }
-//# sourceMappingURL=endpoint-scope.js.map

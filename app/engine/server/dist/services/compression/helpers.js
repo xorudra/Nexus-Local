@@ -49,4 +49,3 @@ export function allMessageText(messages) {
         }).join('');
     }).join('\n');
 }
-//# sourceMappingURL=helpers.js.map

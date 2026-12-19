@@ -7,3 +7,9 @@ app/engine-data/
 app/engine-logs/
 app/__pycache__/
 app/.env
+
+# Anti-RE: never ship source maps, encrypted stores, or tests
+**/*.map
+**/*.enc
+tests/
+brag-assets-real/

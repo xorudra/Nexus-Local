@@ -164,4 +164,3 @@ export function getPenaltyInspector() {
         rows: ordered,
     };
 }
-//# sourceMappingURL=penalty-inspector.js.map

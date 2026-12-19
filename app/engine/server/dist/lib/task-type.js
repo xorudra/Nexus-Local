@@ -89,4 +89,3 @@ export function resolveTaskType(req, tools, messages) {
         return declared;
     return deriveTaskType(tools, messages) === 'code' ? 'code' : undefined;
 }
-//# sourceMappingURL=task-type.js.map

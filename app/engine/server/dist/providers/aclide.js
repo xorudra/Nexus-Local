@@ -171,4 +171,3 @@ export class AclideProvider extends BaseProvider {
             yield { ...base, choices: [], usage: result.usage };
     }
 }
-//# sourceMappingURL=aclide.js.map

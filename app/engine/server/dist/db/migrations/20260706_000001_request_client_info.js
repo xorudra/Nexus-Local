@@ -27,4 +27,3 @@ export function down(db) {
         db.prepare('ALTER TABLE requests DROP COLUMN client_ip').run();
     }
 }
-//# sourceMappingURL=20260706_000001_request_client_info.js.map

@@ -1091,4 +1091,3 @@ export const openapiSpec = {
         },
     },
 };
-//# sourceMappingURL=openapi.js.map

@@ -26,4 +26,3 @@ export function down(db) {
         db.prepare('ALTER TABLE request_attempts DROP COLUMN error_summary').run();
     }
 }
-//# sourceMappingURL=20260726_000006_attempt_error_summary.js.map

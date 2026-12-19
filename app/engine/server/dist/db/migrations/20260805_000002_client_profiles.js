@@ -30,4 +30,3 @@ export function up(db) {
 export function down(db) {
     db.exec('DROP TABLE IF EXISTS client_profiles;');
 }
-//# sourceMappingURL=20260805_000002_client_profiles.js.map

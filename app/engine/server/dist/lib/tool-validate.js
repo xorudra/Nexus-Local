@@ -162,4 +162,3 @@ export function invalidToolCallReasons(calls, schemas) {
     }
     return reasons;
 }
-//# sourceMappingURL=tool-validate.js.map

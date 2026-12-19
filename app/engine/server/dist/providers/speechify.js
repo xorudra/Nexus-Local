@@ -25,4 +25,3 @@ export class SpeechifyProvider extends BaseProvider {
         throw Object.assign(new Error('Speechify supports /v1/audio/speech, not chat completions'), { status: 400 });
     }
 }
-//# sourceMappingURL=speechify.js.map

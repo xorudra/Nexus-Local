@@ -63,4 +63,3 @@ export function prependSystemPrompt(messages, prompt) {
         return messages;
     return [{ role: 'system', content: prompt }, ...messages];
 }
-//# sourceMappingURL=system-prompt.js.map

@@ -111,4 +111,3 @@ function main() {
         `${catalog.counts.quirks} quirks -> ${outPath}`);
 }
 main();
-//# sourceMappingURL=export-catalog.js.map

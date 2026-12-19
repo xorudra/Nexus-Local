@@ -89,4 +89,3 @@ export function getQuotaOutlook() {
     return { generatedAt: new Date(now).toISOString(), observationWindowMinutes: RATE_OBSERVATION_WINDOW_MINUTES,
         minimumRequests: MIN_FORECAST_REQUESTS, pools };
 }
-//# sourceMappingURL=quota-outlook.js.map

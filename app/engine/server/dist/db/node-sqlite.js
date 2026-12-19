@@ -84,4 +84,3 @@ export const nodeSqliteFactory = (resolvedPath) => {
     };
     return database;
 };
-//# sourceMappingURL=node-sqlite.js.map

@@ -212,4 +212,3 @@ conversationsRouter.delete('/:id', (req, res) => {
         return notFound(res);
     res.json({ success: true });
 });
-//# sourceMappingURL=conversations.js.map

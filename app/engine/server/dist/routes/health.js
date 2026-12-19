@@ -69,4 +69,3 @@ healthRouter.post('/check-all', async (_req, res) => {
     await checkAllKeys({ force: true });
     res.json({ success: true });
 });
-//# sourceMappingURL=health.js.map

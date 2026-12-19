@@ -114,4 +114,3 @@ export const DEFAULT_MIGRATIONS = [
     { filename: KEY_MONTHLY_USAGE_FILENAME, module: keyMonthlyUsage },
     { filename: QUOTA_SNAPSHOT_FRESHNESS_FILENAME, module: quotaSnapshotFreshness },
 ];
-//# sourceMappingURL=defaults.js.map

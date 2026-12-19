@@ -100,4 +100,3 @@ export function secondsUntilNextMonth(now = Date.now()) {
 export function nextMonthResetAt(now = Date.now()) {
     return new Date(utcNextMonthStartMs(now)).toISOString();
 }
-//# sourceMappingURL=key-budget.js.map

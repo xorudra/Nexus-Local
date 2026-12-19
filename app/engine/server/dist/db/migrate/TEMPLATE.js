@@ -15,4 +15,3 @@ export function down(db) {
     // If irreversible:
     // throw new Error('irreversible migration: <reason>');
 }
-//# sourceMappingURL=TEMPLATE.js.map

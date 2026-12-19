@@ -242,4 +242,3 @@ export function formatCompressionHeader(result) {
 export function _clearPrefixFreezeForTesting() {
     prefixOccurrences.clear();
 }
-//# sourceMappingURL=pipeline.js.map

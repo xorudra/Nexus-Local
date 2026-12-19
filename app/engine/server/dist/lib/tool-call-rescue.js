@@ -255,4 +255,3 @@ export function rescueInlineToolCalls(text, toolNames) {
     }
     return { detected: false, calls: null, cleanText: text };
 }
-//# sourceMappingURL=tool-call-rescue.js.map

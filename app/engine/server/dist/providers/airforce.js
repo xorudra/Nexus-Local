@@ -29,4 +29,3 @@ export class AirforceProvider extends OpenAICompatProvider {
         }
     }
 }
-//# sourceMappingURL=airforce.js.map

@@ -40,4 +40,3 @@ export function down(db) {
     DROP TABLE IF EXISTS request_attempts;
   `);
 }
-//# sourceMappingURL=20260726_000002_request_attempts.js.map

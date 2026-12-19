@@ -25,4 +25,3 @@ export function down(db) {
         db.prepare('ALTER TABLE request_attempts DROP COLUMN key_label').run();
     }
 }
-//# sourceMappingURL=20260823_000003_attempt_key_label.js.map

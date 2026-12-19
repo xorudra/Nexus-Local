@@ -1075,4 +1075,3 @@ anthropicRouter.get('/models', (req, res, next) => {
     ];
     res.json({ data, has_more: false, first_id: data[0]?.id ?? null, last_id: data[data.length - 1]?.id ?? null });
 });
-//# sourceMappingURL=anthropic.js.map

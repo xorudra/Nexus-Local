@@ -77,4 +77,3 @@ export function down(db) {
         db.prepare('ALTER TABLE models DROP COLUMN source').run();
     }
 }
-//# sourceMappingURL=20260726_000003_model_source_provenance.js.map

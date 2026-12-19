@@ -252,4 +252,3 @@ export function startDbBackupPump(db, scheduler, dbPath = getDefaultDbPath()) {
     run();
     return scheduler.every(backupIntervalMs(), run);
 }
-//# sourceMappingURL=db-backup.js.map

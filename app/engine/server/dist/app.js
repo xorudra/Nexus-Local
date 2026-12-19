@@ -330,4 +330,3 @@ export function createApp(config) {
     }
     return app;
 }
-//# sourceMappingURL=app.js.map

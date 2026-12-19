@@ -34,4 +34,3 @@ export function down(db) {
         db.prepare('ALTER TABLE catalog_model_tombstones DROP COLUMN source').run();
     }
 }
-//# sourceMappingURL=20260728_000001_tombstone_provenance.js.map

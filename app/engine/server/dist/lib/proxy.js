@@ -936,4 +936,3 @@ export async function probeProxyUrl(proxyUrl, options = {}) {
         return { ok: false, latencyMs: Date.now() - started, target, error: err?.message ?? String(err) };
     }
 }
-//# sourceMappingURL=proxy.js.map

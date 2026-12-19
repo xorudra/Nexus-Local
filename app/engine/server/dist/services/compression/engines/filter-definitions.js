@@ -42,4 +42,3 @@ export const BUILTIN_FILTERS = [
     { ...common, id: 'stack-trace', detect: { toolNames: [], content: ['(?:Traceback \\(most recent call last\\)|^\\s*at\\s+\\S+)'] }, dropLines: [], headTail: false },
     { ...common, id: 'fallback', detect: { toolNames: [], content: [] }, dropLines: [] },
 ].map(rule => filterRuleSchema.parse(rule));
-//# sourceMappingURL=filter-definitions.js.map

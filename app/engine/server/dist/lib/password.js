@@ -24,4 +24,3 @@ export function verifyPassword(password, stored) {
     // Constant-time compare; lengths match by construction (both KEYLEN).
     return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
 }
-//# sourceMappingURL=password.js.map

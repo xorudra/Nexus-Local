@@ -177,4 +177,3 @@ mediaRouter.delete('/custom/:id', (req, res) => {
     remove();
     res.json({ success: true });
 });
-//# sourceMappingURL=media.js.map

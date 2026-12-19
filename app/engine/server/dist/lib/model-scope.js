@@ -26,4 +26,3 @@ export function parseModelScope(json) {
 export function scopeAllows(scope, modelId) {
     return scope === null || scope.has(modelId);
 }
-//# sourceMappingURL=model-scope.js.map

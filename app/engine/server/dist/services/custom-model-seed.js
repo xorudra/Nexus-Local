@@ -39,4 +39,3 @@ export function customModelSeed(db) {
         speedRank: medianSpeed?.speed_rank ?? FALLBACK_CUSTOM_SEED.speedRank,
     };
 }
-//# sourceMappingURL=custom-model-seed.js.map

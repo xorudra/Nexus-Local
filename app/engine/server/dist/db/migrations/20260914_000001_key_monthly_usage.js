@@ -34,4 +34,3 @@ export function up(db) {
 export function down(db) {
     db.exec('DROP TRIGGER IF EXISTS requests_key_monthly_usage; DROP TABLE IF EXISTS key_monthly_usage;');
 }
-//# sourceMappingURL=20260914_000001_key_monthly_usage.js.map

@@ -478,4 +478,3 @@ export function combineScore(inputs, weights) {
         weights.intelligence * inputs.intelligence) / wSum;
     return base * inputs.headroom * inputs.rateLimit;
 }
-//# sourceMappingURL=scoring.js.map

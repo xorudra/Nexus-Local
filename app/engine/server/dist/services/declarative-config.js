@@ -468,4 +468,3 @@ export function applyDeclarativeConfigFromEnv() {
         `${result.warnings.length > 0 ? `, ${result.warnings.length} entries skipped` : ''}`);
     return result;
 }
-//# sourceMappingURL=declarative-config.js.map

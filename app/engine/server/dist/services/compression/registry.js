@@ -13,4 +13,3 @@ export function getRegisteredEngines() {
 export function _clearRegistryForTesting() {
     engines.clear();
 }
-//# sourceMappingURL=registry.js.map

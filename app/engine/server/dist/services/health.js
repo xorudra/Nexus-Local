@@ -350,4 +350,3 @@ export function stopHealthChecker() {
         cancelHealthCheck = null;
     }
 }
-//# sourceMappingURL=health.js.map

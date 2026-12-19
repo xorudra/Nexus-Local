@@ -35,4 +35,3 @@ export function down(db) {
         db.prepare('ALTER TABLE rate_limit_cooldowns DROP COLUMN set_at_ms').run();
     }
 }
-//# sourceMappingURL=20260726_000001_cooldown_probe_provenance.js.map

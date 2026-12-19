@@ -53,4 +53,3 @@ for (const r of results) {
 const okCount = results.filter(r => r.ok).length;
 console.log(`\n${okCount}/${results.length} models working\n`);
 process.exit(0);
-//# sourceMappingURL=test-all-models.js.map

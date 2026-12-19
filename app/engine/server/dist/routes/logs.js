@@ -85,4 +85,3 @@ logsRouter.post('/clear', (_req, res) => {
     clearLogs();
     res.json({ ok: true });
 });
-//# sourceMappingURL=logs.js.map

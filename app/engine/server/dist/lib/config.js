@@ -91,4 +91,3 @@ function parseCspUpgradeInsecureRequests() {
         return false;
     return undefined;
 }
-//# sourceMappingURL=config.js.map

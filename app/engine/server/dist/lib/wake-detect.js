@@ -96,4 +96,3 @@ export function stopWakeDetect() {
 export function _resetForTests() {
     stopWakeDetect();
 }
-//# sourceMappingURL=wake-detect.js.map

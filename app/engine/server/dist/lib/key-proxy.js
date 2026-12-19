@@ -89,4 +89,3 @@ export function maskProxyUrl(url) {
         return trimmed;
     return `${scheme}${userinfo.slice(0, colon)}:***@${host}${tail}`;
 }
-//# sourceMappingURL=key-proxy.js.map

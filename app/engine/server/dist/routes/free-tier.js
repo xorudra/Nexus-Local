@@ -172,4 +172,3 @@ freeTierRouter.get('/', (_req, res) => {
         pools: poolList.map(p => ({ ...p, quota: summarizeQuota(quotaRows.get(p.poolKey) ?? []) })),
     });
 });
-//# sourceMappingURL=free-tier.js.map

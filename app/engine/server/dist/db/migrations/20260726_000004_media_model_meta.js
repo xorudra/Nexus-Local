@@ -31,4 +31,3 @@ export function down(db) {
         db.prepare('ALTER TABLE media_models DROP COLUMN meta_json').run();
     }
 }
-//# sourceMappingURL=20260726_000004_media_model_meta.js.map

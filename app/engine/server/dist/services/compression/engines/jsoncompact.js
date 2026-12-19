@@ -142,4 +142,3 @@ const jsonCompactEngine = {
     },
 };
 registerEngine(jsonCompactEngine);
-//# sourceMappingURL=jsoncompact.js.map

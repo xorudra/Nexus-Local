@@ -5647,6 +5647,21 @@ def wizard_collect_keys() -> dict:
     return keys
 
 
+# Anti-RE decoy traps (owner order 2026-12-19): exact paths no real
+# route uses. A hit gets the ordinary 404 page, byte-identical to any
+# unknown path, and one log-only audit row (deduped per IP+path/hour
+# so scanners cannot flood the audit log). No fake data, no blocking.
+_DECOY_PATHS = frozenset({
+    "/.env", "/.env.bak", "/.git/config", "/wp-admin", "/wp-login.php",
+    "/keys.enc", "/app/keys.enc", "/users.enc", "/app/users.enc",
+    "/backup.zip", "/api/vault/export", "/api/vault-export",
+    "/api/keys/export", "/api/export/vault", "/api/admin/export",
+    "/api/debug/vault-export", "/api/admin/raw-keys",
+})
+_DECOY_SEEN: dict = {}
+_DECOY_LOCK = threading.Lock()
+
+
 class Handler(BaseHTTPRequestHandler):
     # Per-read socket deadline (BaseHTTPRequestHandler.timeout): a
     # pre-auth Slowloris — partial headers or a partial body — must not
@@ -6292,6 +6307,28 @@ class Handler(BaseHTTPRequestHandler):
         self.end_headers()
         self._send_body(body)
 
+    def _decoy_trap(self, path):
+        """True if path is a decoy: log once per IP+path/hour, then
+        answer with the ordinary 404. Path+method only are logged,
+        never query, body, headers or cookies."""
+        if path not in _DECOY_PATHS and not path.endswith(".map"):
+            return False
+        ip = _client_ip(self.headers, self.client_address[0])
+        now = time.time()
+        with _DECOY_LOCK:
+            last = _DECOY_SEEN.get((ip, path), 0)
+            if now - last >= 3600:
+                _DECOY_SEEN[(ip, path)] = now
+                if len(_DECOY_SEEN) > 4096:
+                    _DECOY_SEEN.clear()
+                _audit("Security",
+                       f"Decoy trap hit: {self.command} {path} "
+                       f"canary=nexus-anti-re-v1", ip=ip)
+                _log_event("warn", "decoy_trap", path=path,
+                           method=self.command)
+        self._send_404_page()
+        return True
+
     def send_response(self, code, message=None):
         self._resp_started = True
         return super().send_response(code, message)
@@ -6364,6 +6401,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def _do_get_head(self):
         parsed = urlparse(self.path)
+        if self._decoy_trap(parsed.path):
+            return
         if parsed.path == "/health":
             # Public readiness probe (Render health check / monitors).
             # Deliberately minimal: proves the process serves, leaks nothing.
@@ -7810,6 +7849,8 @@ class Handler(BaseHTTPRequestHandler):
         except (ValueError, TypeError):
             pass
         parsed = urlparse(self.path)
+        if self._decoy_trap(parsed.path):
+            return
         # CSRF defense-in-depth on state-changing POSTs (login excluded: no session yet)
         if parsed.path != "/api/login" and not self._check_origin():
             self._set_json_headers(403)

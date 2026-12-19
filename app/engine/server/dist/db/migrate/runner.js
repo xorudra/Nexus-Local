@@ -175,4 +175,3 @@ function getMigrationFileExtension(options) {
         return options.migrationFileExtension;
     return fileURLToPath(import.meta.url).endsWith('.ts') ? '.ts' : '.js';
 }
-//# sourceMappingURL=runner.js.map

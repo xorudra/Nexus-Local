@@ -57,4 +57,3 @@ export function getAppVersion() {
 export function resetAppVersionCache() {
     cached = undefined;
 }
-//# sourceMappingURL=app-version.js.map

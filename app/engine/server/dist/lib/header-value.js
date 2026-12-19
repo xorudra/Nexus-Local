@@ -52,4 +52,3 @@ export function safeHeaderValue(value, maxLength = MAX_HEADER_VALUE_LENGTH) {
 export function routedViaValue(platform, modelId) {
     return safeHeaderValue(`${platform}/${modelId}`);
 }
-//# sourceMappingURL=header-value.js.map

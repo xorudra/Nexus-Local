@@ -428,4 +428,3 @@ export function seedProfiles(db) {
     seed();
     console.log(`Seeded Default profile`);
 }
-//# sourceMappingURL=profiles.js.map

@@ -140,4 +140,3 @@ export class ModelScopeProvider extends OpenAICompatProvider {
         return result;
     }
 }
-//# sourceMappingURL=modelscope.js.map

@@ -34,4 +34,3 @@ export function down(db) {
     DROP INDEX IF EXISTS idx_provider_quota_observations_latest;
   `);
 }
-//# sourceMappingURL=20260901_000002_quota_observation_lookup.js.map

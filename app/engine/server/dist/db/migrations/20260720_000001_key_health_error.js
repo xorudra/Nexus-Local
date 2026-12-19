@@ -13,4 +13,3 @@ export function down(db) {
         db.prepare('ALTER TABLE api_keys DROP COLUMN last_health_error').run();
     }
 }
-//# sourceMappingURL=20260720_000001_key_health_error.js.map

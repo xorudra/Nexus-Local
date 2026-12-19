@@ -28,4 +28,3 @@ export function down(db) {
         db.prepare('ALTER TABLE requests DROP COLUMN served_model').run();
     }
 }
-//# sourceMappingURL=20260726_000005_request_served_model.js.map

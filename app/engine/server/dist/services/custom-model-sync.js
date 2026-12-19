@@ -115,4 +115,3 @@ export function startCustomModelSync(db, scheduler) {
         return null;
     return scheduler.every(intervalMs, () => { void runCustomModelSync(db); }, { name: 'custom-model-sync' });
 }
-//# sourceMappingURL=custom-model-sync.js.map

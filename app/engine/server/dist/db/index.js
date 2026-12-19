@@ -200,4 +200,3 @@ export function setSetting(key, value) {
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(key, value);
 }
-//# sourceMappingURL=index.js.map

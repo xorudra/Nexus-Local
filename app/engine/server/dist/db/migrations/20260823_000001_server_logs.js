@@ -50,4 +50,3 @@ export function down(db) {
     DROP TABLE IF EXISTS server_logs;
   `);
 }
-//# sourceMappingURL=20260823_000001_server_logs.js.map

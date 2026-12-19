@@ -307,4 +307,3 @@ authRouter.post('/reset-password', (req, res) => {
     clearResetCode();
     res.json({ success: true });
 });
-//# sourceMappingURL=auth.js.map

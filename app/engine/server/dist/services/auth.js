@@ -121,4 +121,3 @@ export function resetUserPassword(newPassword) {
     db.prepare('DELETE FROM sessions WHERE user_id = ?').run(row.id);
     return true;
 }
-//# sourceMappingURL=auth.js.map

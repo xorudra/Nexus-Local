@@ -100,4 +100,3 @@ export function registerCustomChatModels(db, baseUrl, keyId, entries) {
     }
     return registered;
 }
-//# sourceMappingURL=custom-model-register.js.map

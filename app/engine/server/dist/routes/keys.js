@@ -1672,4 +1672,3 @@ keysRouter.patch('/:id', (req, res) => {
         response.modelScope = scopeIds.length > 0 ? scopeIds : null;
     res.json(response);
 });
-//# sourceMappingURL=keys.js.map

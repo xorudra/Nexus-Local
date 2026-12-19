@@ -389,4 +389,3 @@ export function estimateGeminiTokens(body) {
         tokens += Math.ceil(JSON.stringify(body.tools).length / 4);
     return tokens;
 }
-//# sourceMappingURL=gemini-wire.js.map

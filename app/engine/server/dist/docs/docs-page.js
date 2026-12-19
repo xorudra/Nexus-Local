@@ -316,4 +316,3 @@ export const DOCS_HTML = `<!DOCTYPE html>
   </script>
 </body>
 </html>`;
-//# sourceMappingURL=docs-page.js.map

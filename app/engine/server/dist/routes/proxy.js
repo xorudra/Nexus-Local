@@ -2873,4 +2873,3 @@ proxyRouter.post('/chat/completions', async (req, res) => {
 // avoid an import cycle); imported above for internal use and re-exported here
 // for routes/responses.ts which imports it from this module.
 export { logRequest };
-//# sourceMappingURL=proxy.js.map

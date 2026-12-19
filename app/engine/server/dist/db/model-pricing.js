@@ -183,4 +183,3 @@ export function applyModelPricing(db) {
     });
     applyAll();
 }
-//# sourceMappingURL=model-pricing.js.map

@@ -59,4 +59,3 @@ export function ensureAllModelsInProfiles(db) {
         }
     })();
 }
-//# sourceMappingURL=profile-models.js.map

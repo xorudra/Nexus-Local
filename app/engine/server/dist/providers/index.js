@@ -508,4 +508,3 @@ export function getAllProviders() {
 export function hasProvider(platform) {
     return providers.has(platform);
 }
-//# sourceMappingURL=index.js.map

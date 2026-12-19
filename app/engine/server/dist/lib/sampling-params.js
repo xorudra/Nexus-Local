@@ -380,4 +380,3 @@ export function supportedParametersForPlatforms(platforms, caps = {}) {
     const restSets = rest.map(list => new Set(list));
     return first.filter(param => restSets.every(s => s.has(param)));
 }
-//# sourceMappingURL=sampling-params.js.map

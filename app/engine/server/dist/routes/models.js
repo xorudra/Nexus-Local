@@ -436,4 +436,3 @@ modelsRouter.get('/', (_req, res) => {
     }));
     res.json(result);
 });
-//# sourceMappingURL=models.js.map

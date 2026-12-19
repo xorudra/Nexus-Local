@@ -69,4 +69,3 @@ export function enforceJsonContent(content) {
     }
     return { ok: false };
 }
-//# sourceMappingURL=structured-output.js.map

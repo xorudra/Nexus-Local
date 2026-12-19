@@ -71,4 +71,3 @@ const relevanceEngine = {
     },
 };
 registerEngine(relevanceEngine);
-//# sourceMappingURL=relevance.js.map

@@ -125,4 +125,3 @@ clientProfilesRouter.delete('/:id', (req, res) => {
         return notFound(res);
     res.json({ success: true });
 });
-//# sourceMappingURL=client-profiles.js.map

@@ -52,4 +52,3 @@ export function clearCompressionStats() {
     engines.clear();
     modes.clear();
 }
-//# sourceMappingURL=stats.js.map

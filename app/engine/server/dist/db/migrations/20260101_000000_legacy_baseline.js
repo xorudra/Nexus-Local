@@ -2208,4 +2208,3 @@ function migrateProfilesInit(db) {
     `).run();
     }
 }
-//# sourceMappingURL=20260101_000000_legacy_baseline.js.map

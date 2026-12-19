@@ -560,4 +560,3 @@ mcpRouter.get('/', (_req, res) => {
 mcpRouter.delete('/', (_req, res) => {
     res.status(405).json(rpcError(null, -32000, 'This MCP server is stateless: there is no session to delete.'));
 });
-//# sourceMappingURL=mcp.js.map

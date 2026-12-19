@@ -37,4 +37,3 @@ export function monthlyBudgetScore(m) {
         return Infinity;
     return parseBudget(str);
 }
-//# sourceMappingURL=budget.js.map

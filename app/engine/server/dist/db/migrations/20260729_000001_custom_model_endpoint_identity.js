@@ -142,4 +142,3 @@ export function down(db) {
     db.exec('DROP INDEX IF EXISTS idx_models_endpoint_scope;');
     rebuildModels(db, '', CARRIED_COLUMNS, 'UNIQUE(platform, model_id)');
 }
-//# sourceMappingURL=20260729_000001_custom_model_endpoint_identity.js.map

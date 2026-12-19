@@ -107,4 +107,3 @@ export function providerDisplayName(platform, baseUrl) {
         return platform;
     return host + endpointPathLabel(baseUrl);
 }
-//# sourceMappingURL=provider-identity.js.map

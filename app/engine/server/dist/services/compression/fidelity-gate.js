@@ -87,4 +87,3 @@ export function checkFidelity(before, after) {
         criticalLinesPreserved,
     };
 }
-//# sourceMappingURL=fidelity-gate.js.map

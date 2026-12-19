@@ -116,4 +116,3 @@ backupsRouter.delete('/:id', (req, res) => {
         fail(res, err, 400, 'Delete failed');
     }
 });
-//# sourceMappingURL=backups.js.map

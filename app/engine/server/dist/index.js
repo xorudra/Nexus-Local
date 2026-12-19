@@ -134,4 +134,3 @@ main().catch((err) => {
     console.error('\n[server] Failed to start:\n  ' + (err?.message ?? err) + '\n');
     process.exit(1);
 });
-//# sourceMappingURL=index.js.map

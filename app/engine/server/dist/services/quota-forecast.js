@@ -147,4 +147,3 @@ export function getQuotaForecast(rows = getQuotaStateForKeys(), now = Date.now()
         return a.platform.localeCompare(b.platform);
     });
 }
-//# sourceMappingURL=quota-forecast.js.map

@@ -32,4 +32,3 @@ export function down(db) {
     DROP INDEX IF EXISTS idx_requests_created_latency;
   `);
 }
-//# sourceMappingURL=20260902_000001_analytics_latency_percentile_index.js.map

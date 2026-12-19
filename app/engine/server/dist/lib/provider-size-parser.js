@@ -69,4 +69,3 @@ export function parseProviderReportedSize(platform, message) {
     const inputOnly = platform === 'cloudflare' && /contains\s+at\s+least\s+[\d,]+\s+input\s+tokens/i.test(message);
     return { tokens, kind: inputOnly ? 'input' : 'total' };
 }
-//# sourceMappingURL=provider-size-parser.js.map

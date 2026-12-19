@@ -24,4 +24,3 @@ export function down(db) {
     dropKeyIdColumn(db, 'media_models');
     dropKeyIdColumn(db, 'embedding_models');
 }
-//# sourceMappingURL=20260627_000001_custom_provider_modalities.js.map

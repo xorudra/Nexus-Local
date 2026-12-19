@@ -52,4 +52,3 @@ export function validateUrlToken(token) {
     getDb().prepare("UPDATE url_tokens SET last_used_at = datetime('now') WHERE id = ?").run(row.id);
     return true;
 }
-//# sourceMappingURL=url-tokens.js.map

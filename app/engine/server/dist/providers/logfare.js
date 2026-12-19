@@ -30,4 +30,3 @@ export class LogfareProvider extends OpenAICompatProvider {
         }
     }
 }
-//# sourceMappingURL=logfare.js.map

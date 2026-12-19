@@ -24,4 +24,3 @@ export function down(db) {
         db.prepare('ALTER TABLE requests DROP COLUMN caller').run();
     }
 }
-//# sourceMappingURL=20260901_000003_request_caller.js.map

@@ -65,4 +65,3 @@ export function down(db) {
     db.prepare('DROP INDEX IF EXISTS idx_requests_model_db_id').run();
     db.prepare('ALTER TABLE requests DROP COLUMN model_db_id').run();
 }
-//# sourceMappingURL=20260913_000001_request_model_attribution.js.map

@@ -27,4 +27,3 @@ export function clearCustomModelTombstone(db, endpointScope, modelId) {
     db.prepare('DELETE FROM custom_model_tombstones WHERE endpoint_scope = ? AND model_id = ?')
         .run(endpointScope, modelId);
 }
-//# sourceMappingURL=custom-model-tombstone.js.map

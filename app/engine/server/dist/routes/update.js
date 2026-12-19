@@ -520,4 +520,3 @@ export function createUpdateRouter(options = {}) {
     return router;
 }
 export const updateRouter = createUpdateRouter();
-//# sourceMappingURL=update.js.map

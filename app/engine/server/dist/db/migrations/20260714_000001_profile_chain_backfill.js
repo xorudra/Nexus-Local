@@ -42,4 +42,3 @@ export function down(db) {
     ON CONFLICT(key) DO UPDATE SET value = excluded.value
   `).run(DOWNGRADE_MARKER_KEY);
 }
-//# sourceMappingURL=20260714_000001_profile_chain_backfill.js.map

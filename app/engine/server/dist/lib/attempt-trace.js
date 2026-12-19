@@ -29,4 +29,3 @@ export function noteRequestRowId(id) {
     if (trace)
         trace.lastRequestRowId = Number(id);
 }
-//# sourceMappingURL=attempt-trace.js.map

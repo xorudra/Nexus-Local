@@ -659,4 +659,3 @@ function textOfCompletion(res) {
     }
     return '';
 }
-//# sourceMappingURL=model-discovery.js.map

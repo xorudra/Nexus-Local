@@ -42,4 +42,3 @@ export function registerCustomMediaModel(db, keyId, entry) {
   `).run(modelId, entry.displayName ?? modelId, entry.modality, priority, quotaLabel, bindKeyId);
     return { modelDbId: Number(model.lastInsertRowid), model: modelId, modality: entry.modality, created: true };
 }
-//# sourceMappingURL=custom-media-register.js.map

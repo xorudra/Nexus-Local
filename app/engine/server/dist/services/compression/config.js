@@ -155,4 +155,3 @@ function sorted(value) {
 export function compressionConfigFingerprint(config, mode) {
     return JSON.stringify(sorted({ version: 1, mode, config }));
 }
-//# sourceMappingURL=config.js.map

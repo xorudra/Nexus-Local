@@ -62,4 +62,3 @@ export class PollinationsProvider extends OpenAICompatProvider {
         throw new Error(`Pollinations /account/key returned HTTP ${res.status} — key validity unknown`);
     }
 }
-//# sourceMappingURL=pollinations.js.map

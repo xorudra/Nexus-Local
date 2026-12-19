@@ -164,4 +164,3 @@ export function listCustomEndpoints(db) {
     }
     return out;
 }
-//# sourceMappingURL=custom-endpoint.js.map
