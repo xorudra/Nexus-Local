@@ -46,3 +46,7 @@ app/keytoggles.json
 
 # Anti-RE: source maps reconstruct original source
 *.map
+
+# Anti-RE / server-only persistence: encrypted stores live only on the server
+*.enc
+app/telemetry.enc
